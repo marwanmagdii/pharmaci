@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlarmClock,
@@ -49,8 +49,11 @@ import {
 import { BestSellerSlider, CatalogView } from './components/ProductSection';
 import { ProductDetailPage } from './components/ProductDetailPage';
 import { BlogArticlePage } from './components/BlogArticlePage';
-import { CoreFixPitchDeck } from './components/CoreFixPitchDeck';
 import { LoyaltyView } from './components/LoyaltyView';
+
+const CoreFixPitchDeck = lazy(() =>
+  import('./components/CoreFixPitchDeck').then((m) => ({ default: m.CoreFixPitchDeck }))
+);
 import { BlogNewsSlider, BlogNewsView } from './components/BlogNewsSection';
 import { AccountView } from './components/AccountView';
 import { FollowUsSection, getMealMeta } from './components/MedicationReminderWidgets';
@@ -556,13 +559,23 @@ export default function App() {
   const isAlarmPage = activeTab === 'reminders';
 
   if (showPitchDeck) {
-    return <CoreFixPitchDeck onBackToApp={() => setShowPitchDeck(false)} />;
+    return (
+      <Suspense
+        fallback={
+          <div className="min-h-screen w-full bg-[#191645] text-white flex items-center justify-center text-sm font-bold">
+            جاري تحميل العرض...
+          </div>
+        }
+      >
+        <CoreFixPitchDeck onBackToApp={() => setShowPitchDeck(false)} />
+      </Suspense>
+    );
   }
 
   return (
-    <div className="min-h-dvh w-full bg-[#E8E8E3] flex flex-col items-center justify-center sm:py-4 sm:px-4">
+    <div className="min-h-screen min-h-dvh w-full bg-[#E8E8E3] flex flex-col items-center justify-center sm:py-4 sm:px-4">
       {/* ==================== ALWAYS-MOBILE BENTO APP SHELL (60% #F7F7F5 / #FFFFFF, 30% #191645, 10% #43C6AC) ==================== */}
-      <div className="w-full h-dvh sm:w-[402px] sm:h-[min(852px,calc(100dvh-2rem))] sm:rounded-[38px] sm:border-[7px] sm:border-[#191645] sm:shadow-[0_28px_80px_rgba(25,22,69,0.22)] bg-[#F7F7F5] text-[#191645] flex flex-col relative overflow-hidden">
+      <div className="w-full h-screen h-dvh sm:w-[402px] sm:h-[min(852px,calc(100dvh-2rem))] sm:rounded-[38px] sm:border-[7px] sm:border-[#191645] sm:shadow-[0_28px_80px_rgba(25,22,69,0.22)] bg-[#F7F7F5] text-[#191645] flex flex-col relative overflow-hidden">
         {/* ==================== SMART AUTO-HIDE 48px MOBILE TOP BAR ==================== */}
         <header
           className={`absolute top-0 inset-x-0 z-30 h-12 px-3 bg-white/95 backdrop-blur-md border-b border-black/5 flex items-center justify-between gap-2 transition-transform duration-200 ${

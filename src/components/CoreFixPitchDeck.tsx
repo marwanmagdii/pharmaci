@@ -1,6 +1,4 @@
 import { useRef, useState } from 'react';
-import { toJpeg } from 'html-to-image';
-import { jsPDF } from 'jspdf';
 import {
   AlarmClock,
   ArrowRight,
@@ -27,8 +25,6 @@ import {
   Zap,
 } from 'lucide-react';
 import { PRODUCTS } from '../data/pharmacyData';
-import { exportPitchDeckDocx } from '../utils/exportPitchDocx';
-import { exportPitchDeckPptx } from '../utils/exportPitchPptx';
 
 interface CoreFixPitchDeckProps {
   onBackToApp: () => void;
@@ -80,6 +76,11 @@ export function CoreFixPitchDeck({ onBackToApp }: CoreFixPitchDeckProps) {
 
     setDownloadingPdf(true);
     try {
+      const [{ toJpeg }, { jsPDF }] = await Promise.all([
+        import('html-to-image'),
+        import('jspdf'),
+      ]);
+
       const pdf = new jsPDF({
         orientation: 'portrait',
         unit: 'mm',
@@ -137,6 +138,7 @@ export function CoreFixPitchDeck({ onBackToApp }: CoreFixPitchDeckProps) {
     if (downloadingDocx) return;
     setDownloadingDocx(true);
     try {
+      const { exportPitchDeckDocx } = await import('../utils/exportPitchDocx');
       await exportPitchDeckDocx({
         brandName,
         priceLabel,
@@ -154,6 +156,7 @@ export function CoreFixPitchDeck({ onBackToApp }: CoreFixPitchDeckProps) {
     if (downloadingPptx) return;
     setDownloadingPptx(true);
     try {
+      const { exportPitchDeckPptx } = await import('../utils/exportPitchPptx');
       await exportPitchDeckPptx({
         brandName,
         priceLabel,
