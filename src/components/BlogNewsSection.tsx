@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight, Newspaper } from 'lucide-react';
-import { motion } from 'motion/react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { Article, Language } from '../types/pharmacy';
 
 interface BlogNewsSliderProps {
@@ -19,37 +18,34 @@ export function BlogNewsSlider({
   const isRtl = lang === 'ar';
 
   return (
-    <section aria-label={lang === 'ar' ? 'المدونة الصحية والأخبار' : 'Health Blog & News'}>
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-2">
-          <Newspaper className="w-5 h-5 text-[#0B53A8]" />
-          <div>
-            <h2 className="text-base sm:text-lg font-bold text-slate-900">
-              {lang === 'ar' ? 'المدونة الصحية والأخبار' : 'Health Blog & News'}
-            </h2>
-          </div>
-        </div>
+    <section
+      aria-label={lang === 'ar' ? 'المدونة الصحية والأخبار' : 'Health Blog & News'}
+      className="space-y-2"
+    >
+      <div className="flex items-center justify-between">
+        <h2 className="text-[13.5px] font-bold text-[#191645]">
+          {lang === 'ar' ? 'المدونة الصحية' : 'Health Blog'}
+        </h2>
 
         <button
           type="button"
           onClick={onViewAll}
-          className="inline-flex items-center gap-1 min-h-[40px] px-2 text-xs sm:text-sm font-semibold text-[#0B53A8] hover:text-[#073D80] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-0.5 text-[11.5px] font-bold text-[#148C76] hover:text-[#191645] whitespace-nowrap shrink-0 cursor-pointer"
         >
-          <span>{lang === 'ar' ? 'عرض الكل' : 'View All'}</span>
-          {isRtl ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+          <span>{lang === 'ar' ? 'عرض الكل' : 'Read all'}</span>
+          {isRtl ? <ChevronLeft className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
         </button>
       </div>
 
-      <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1">
+      <div className="-mx-3 px-3 flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
         {articles.slice(0, 4).map((article) => (
-          <motion.button
+          <button
             key={article.id}
             type="button"
-            whileHover={{ y: -2 }}
             onClick={() => onSelectArticle(article)}
-            className="w-[272px] shrink-0 rounded-2xl bg-white border border-slate-200/80 p-3 flex items-center gap-3 text-start hover:shadow-[0_10px_24px_rgba(15,23,42,0.06)] transition-all cursor-pointer"
+            className="w-[228px] shrink-0 bento-card p-2 flex items-center gap-2.5 text-start active:scale-[0.98] transition-transform cursor-pointer"
           >
-            <div className="w-20 h-20 rounded-xl bg-slate-100 overflow-hidden shrink-0">
+            <div className="w-14 h-14 rounded-lg bg-[#F7F7F5] overflow-hidden shrink-0">
               {article.image && (
                 <img
                   src={article.image}
@@ -60,17 +56,17 @@ export function BlogNewsSlider({
               )}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
-                <span className="font-semibold text-[#0B53A8]">{article.category[lang]}</span>
+              <div className="flex items-center gap-1 text-[9.5px] text-[#888888]">
+                <span className="font-bold text-[#148C76]">{article.category[lang]}</span>
                 <span aria-hidden="true">·</span>
                 <span>{article.readTime[lang]}</span>
               </div>
-              <h3 className="mt-1 text-sm font-bold text-slate-900 leading-snug line-clamp-2">
+              <h3 className="mt-0.5 text-[11.5px] font-bold text-[#191645] leading-snug line-clamp-2">
                 {article.title[lang]}
               </h3>
-              <p className="mt-1 text-xs text-slate-500 line-clamp-1">{article.date[lang]}</p>
+              <p className="mt-0.5 text-[9.5px] text-[#888888] line-clamp-1">{article.date[lang]}</p>
             </div>
-          </motion.button>
+          </button>
         ))}
       </div>
     </section>
@@ -89,88 +85,80 @@ export function BlogNewsView({ articles, lang, onSelectArticle }: BlogNewsViewPr
   const filtered = articles.filter((a) => filter === 'all' || a.type === filter);
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900">
-            {lang === 'ar' ? 'المدونة الصحية والأخبار الطبية' : 'Health Blog & Medical News'}
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            {lang === 'ar'
-              ? 'مقالات موثوقة من صيادلة شفاء كير وأحدث الإرشادات الصحية'
-              : 'Evidence-based clinical advice and pharmacy updates'}
-          </p>
-        </div>
+    <div className="space-y-3.5">
+      <p className="text-xs text-[#888888]">
+        {lang === 'ar'
+          ? 'مقالات ونصائح موثوقة من صيادلة شفاء كير'
+          : 'Evidence-based clinical advice from ShifaCare pharmacists'}
+      </p>
 
-        {/* Segmented filter tabs */}
-        <div
-          className="inline-flex items-center gap-1 p-1 bg-slate-200/70 rounded-xl self-start"
-          role="tablist"
-        >
-          {(
-            [
-              { id: 'all', label: { ar: 'الكل', en: 'All' } },
-              { id: 'blog', label: { ar: 'المدونة الصحية', en: 'Health Blog' } },
-              { id: 'news', label: { ar: 'أخبار طبية', en: 'Medical News' } },
-            ] as const
-          ).map((tab) => (
+      {/* Bento Filter Chips */}
+      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar" role="tablist">
+        {(
+          [
+            { id: 'all', label: { ar: 'الكل', en: 'All' } },
+            { id: 'blog', label: { ar: 'المدونة الصحية', en: 'Health Blog' } },
+            { id: 'news', label: { ar: 'أخبار طبية', en: 'Medical News' } },
+          ] as const
+        ).map((tab) => {
+          const active = filter === tab.id;
+          return (
             <button
               key={tab.id}
               type="button"
               role="tab"
-              aria-selected={filter === tab.id}
+              aria-selected={active}
               onClick={() => setFilter(tab.id)}
-              className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
-                filter === tab.id
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+              className={`min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap active:scale-95 transition-all cursor-pointer ${
+                active
+                  ? 'bg-[#191645] text-white'
+                  : 'bg-white text-[#191645] shadow-[0_1px_2px_rgba(25,22,69,0.05)]'
               }`}
             >
               {tab.label[lang]}
             </button>
-          ))}
-        </div>
+          );
+        })}
       </div>
 
-      <div className="grid grid-cols-1 gap-4">
+      <div className="bento-tray p-2.5 space-y-2.5">
         {filtered.map((article) => (
-          <motion.article
+          <article
             key={article.id}
-            whileHover={{ y: -2 }}
             onClick={() => onSelectArticle(article)}
-            className="rounded-3xl bg-white border border-slate-200/80 overflow-hidden cursor-pointer hover:shadow-[0_12px_30px_rgba(15,23,42,0.06)] transition-all flex flex-col"
+            className="bento-card overflow-hidden cursor-pointer active:scale-[0.99] transition-transform flex flex-col"
           >
-            <div className="aspect-[16/10] w-full bg-slate-100 overflow-hidden">
+            <div className="aspect-[16/10] w-full bg-[#F7F7F5] overflow-hidden">
               {article.image && (
                 <img
                   src={article.image}
                   alt={article.title[lang]}
                   referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover hover:scale-[1.03] transition-transform duration-300"
+                  className="w-full h-full object-cover"
                 />
               )}
             </div>
-            <div className="p-5 flex-1 flex flex-col justify-between">
+            <div className="p-4 flex-1 flex flex-col justify-between">
               <div>
-                <div className="flex items-center gap-2 text-xs text-slate-500">
-                  <span className="font-semibold text-[#0B53A8]">{article.category[lang]}</span>
+                <div className="flex items-center gap-2 text-[11px] text-[#888888]">
+                  <span className="font-bold text-[#148C76]">{article.category[lang]}</span>
                   <span aria-hidden="true">·</span>
                   <span>{article.date[lang]}</span>
                   <span aria-hidden="true">·</span>
                   <span>{article.readTime[lang]}</span>
                 </div>
-                <h2 className="mt-2 text-base sm:text-lg font-bold text-slate-900 leading-snug">
+                <h2 className="mt-1.5 text-base font-bold text-[#191645] leading-snug">
                   {article.title[lang]}
                 </h2>
-                <p className="mt-2 text-xs sm:text-sm text-slate-600 leading-relaxed">
+                <p className="mt-1.5 text-xs text-[#888888] leading-relaxed">
                   {article.excerpt[lang]}
                 </p>
               </div>
-              <p className="mt-4 pt-3 border-t border-slate-100 text-xs font-medium text-slate-500">
+              <p className="mt-3 pt-2.5 border-t border-[#F0F0EC] text-[11px] font-semibold text-[#191645]/70">
                 {article.author[lang]}
               </p>
             </div>
-          </motion.article>
+          </article>
         ))}
       </div>
     </div>

@@ -1,9 +1,131 @@
-import { ChevronLeft, ChevronRight, Plus, Check, Star, Search } from 'lucide-react';
-import { motion } from 'motion/react';
+import { useEffect, useState } from 'react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  Check,
+  Star,
+  Search,
+  RotateCcw,
+  X,
+  ArrowLeftRight,
+  MessageCircle,
+  ChevronDown,
+} from 'lucide-react';
 import type { CategoryId, Language, Product } from '../types/pharmacy';
 import { ProductVisual } from './ProductVisual';
 import { CategoryFilterBar } from './BentoMotionWidgets';
 import { CATEGORIES } from '../data/pharmacyData';
+
+/* ==================== SMART MEDICINE ALTERNATIVES ("البدائل") MATCHER ==================== */
+function getSmartAlternatives(query: string, products: Product[]): {
+  reason: { ar: string; en: string };
+  alternatives: Product[];
+} {
+  const q = query.trim().toLowerCase();
+  const available = products.filter((p) => p.inStock);
+
+  // Pain, headache, fever, flu, cold, Congestal, Comtrex, Cataflam, Brufen, Voltaren, Abimol
+  if (
+    /صداع|سخون|حرار|مسكن|برد|انفلونزا|إنفلونزا|كونجستال|كومتريكس|كاتافلام|بروفين|فولتارين|أبيمول|ابيمول|سيتال|بنادول|pain|headache|fever|cold|flu|congestal|comtrex|cataflam|brufen|voltaren|tylenol|advil|paracetamol/.test(
+      q
+    )
+  ) {
+    return {
+      reason: {
+        ar: 'بدائل متوفرة لتسكين الألم، الصداع، ودعم التعافي من البرد',
+        en: 'Available alternatives for fast pain, fever & cold recovery',
+      },
+      alternatives: available.filter(
+        (p) => p.id === 'panadol-advance' || p.id === 'vitamin-c-1000'
+      ),
+    };
+  }
+
+  // Immunity, vitamins, zinc, omega, iron, vitamin D
+  if (
+    /فيتامين|مناع|زنك|أوميجا|اوميجا|حديد|كالسيوم|مكمل|تعب|إرهاق|vitamin|zinc|omega|iron|calcium|supplement|immun/.test(
+      q
+    )
+  ) {
+    return {
+      reason: {
+        ar: 'بدائل متوفرة من الفيتامينات والمكملات بنفس الفائدة',
+        en: 'Available vitamin & immunity alternatives ready now',
+      },
+      alternatives: available.filter((p) => p.category === 'vitamins'),
+    };
+  }
+
+  // Skincare, sunscreen, cleanser, cream, Cerave, Bioderma, Vichy, Avene, Bepanthen, Panthenol
+  if (
+    /بشر|شمس|صن|كريم|غسول|مرطب|ترطيب|سيرافي|بيوديرما|فيشي|أفين|بانثينول|بيبانثين|حبوب|skin|spf|sun|cream|cerave|bioderma|vichy|avene|panthenol|cleanser/.test(
+      q
+    )
+  ) {
+    return {
+      reason: {
+        ar: 'بدائل أصلية متوفرة للعناية بالبشرة والترطيب والحماية',
+        en: 'Available dermatologist-approved skincare alternatives',
+      },
+      alternatives: available.filter((p) => p.category === 'skincare'),
+    };
+  }
+
+  // Baby, kids, diaper, shampoo, Sudocrem, Sanosan
+  if (/طفل|أطفال|بيبي|رضيع|حفاض|شامبو|سودوكريم|سانوسان|baby|kid|child|infant|sudocrem/.test(q)) {
+    return {
+      reason: {
+        ar: 'بدائل لطيفة وآمنة متوفرة للأم والطفل',
+        en: 'Gentle, pediatrician-safe alternatives available now',
+      },
+      alternatives: available.filter(
+        (p) => p.category === 'mother-baby' || p.id === 'ceramide-cleanser'
+      ),
+    };
+  }
+
+  // Pressure, sugar, thermometer, device, Omron, Accu-Chek
+  if (/ضغط|سكر|حرارة|جهاز|ترمومتر|أومرون|pressure|bp|glucose|thermometer|device|omron/.test(q)) {
+    return {
+      reason: {
+        ar: 'أجهزة طبية دقيقة متوفرة للتوصيل الفوري',
+        en: 'Clinically validated home devices available now',
+      },
+      alternatives: available.filter((p) => p.category === 'devices'),
+    };
+  }
+
+  // Default: top pharmacist-recommended alternatives (always non-empty!)
+  return {
+    reason: {
+      ar: 'هذا الدواء غير متوفر حالياً — إليك أقرب البدائل المتوفرة أو استشر الصيدلي فوراً',
+      en: 'Not in stock right now — browse top available alternatives or ask our pharmacist',
+    },
+    alternatives: available.filter((p) => p.isBestSeller).slice(0, 4),
+  };
+}
+
+/* ==================== PAGE 7: SKELETON PRODUCT CARD (Layout-Matched) ==================== */
+function ProductCardSkeleton() {
+  return (
+    <div className="bento-card p-2 space-y-2 animate-pulse">
+      <div className="h-[118px] w-full rounded-[10px] bg-[#EEEEEA]" />
+      <div className="space-y-1.5 pt-0.5">
+        <div className="flex justify-between">
+          <div className="h-2.5 w-14 rounded bg-[#EEEEEA]" />
+          <div className="h-2.5 w-8 rounded bg-[#EEEEEA]" />
+        </div>
+        <div className="h-3 w-full rounded bg-[#EEEEEA]" />
+        <div className="h-3 w-3/4 rounded bg-[#EEEEEA]" />
+      </div>
+      <div className="pt-1.5 border-t border-[#F4F4F0] flex items-center justify-between">
+        <div className="h-4 w-16 rounded bg-[#EEEEEA]" />
+        <div className="w-7 h-7 rounded-lg bg-[#EEEEEA]" />
+      </div>
+    </div>
+  );
+}
 
 interface ProductCardProps {
   product: Product;
@@ -12,6 +134,7 @@ interface ProductCardProps {
   onSelect: (product: Product) => void;
   onAdd: (product: Product) => void;
   compact?: boolean;
+  badgeText?: string;
 }
 
 export function ProductCard({
@@ -21,18 +144,17 @@ export function ProductCard({
   onSelect,
   onAdd,
   compact = false,
+  badgeText,
 }: ProductCardProps) {
-  const discountPct =
+  const savings =
     product.originalPrice && product.originalPrice > product.price
-      ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
+      ? product.originalPrice - product.price
       : null;
 
   return (
-    <motion.article
-      whileHover={{ y: -2 }}
-      transition={{ duration: 0.18 }}
-      className={`group rounded-2xl bg-white border border-slate-200/80 overflow-hidden flex flex-col justify-between transition-shadow hover:shadow-[0_10px_28px_rgba(15,23,42,0.06)] ${
-        compact ? 'w-[168px] shrink-0' : 'w-full'
+    <article
+      className={`group bento-card p-2 flex flex-col justify-between ${
+        compact ? 'w-[138px] shrink-0 snap-start' : 'w-full'
       }`}
     >
       <button
@@ -40,71 +162,110 @@ export function ProductCard({
         onClick={() => onSelect(product)}
         className="text-start flex-1 flex flex-col cursor-pointer"
       >
-        <div className="relative aspect-[4/3] w-full bg-[#F5F7FB] overflow-hidden">
-          <ProductVisual product={product} lang={lang} />
-          {discountPct && (
-            <span className="absolute top-2.5 start-2.5 px-2 py-0.5 rounded-lg bg-[#DC2626] text-white text-[11px] font-bold tabular-nums shadow-xs">
-              -{discountPct}%
+        {/* Amazon-scale compact image slot */}
+        <div
+          className={`relative w-full rounded-[10px] bg-[#F7F7F5] overflow-hidden ${
+            compact ? 'h-[100px]' : 'h-[118px]'
+          }`}
+        >
+          <div className={!product.inStock ? 'opacity-65 grayscale-[30%] w-full h-full' : 'w-full h-full'}>
+            <ProductVisual product={product} lang={lang} />
+          </div>
+
+          {/* Page 15: Never hide sold-out — show clear badge leading to البدائل */}
+          {!product.inStock ? (
+            <span className="absolute top-1.5 start-1.5 px-1.5 py-0.5 rounded-md bg-[#191645]/90 text-white text-[9.5px] font-bold leading-none">
+              {lang === 'ar' ? 'نفد · عرض البدائل' : 'Out · Alternatives'}
             </span>
-          )}
+          ) : badgeText ? (
+            <span className="absolute top-1.5 start-1.5 px-1.5 py-0.5 rounded-md bg-[#43C6AC] text-[#191645] text-[9.5px] font-bold leading-none">
+              {badgeText}
+            </span>
+          ) : savings ? (
+            <span className="absolute top-1.5 start-1.5 px-1.5 py-0.5 rounded-md bg-[#191645] text-[#43C6AC] text-[9.5px] font-bold tabular-nums leading-none">
+              {lang === 'ar' ? `وفّر ${savings}` : `Save ${savings}`}
+            </span>
+          ) : null}
         </div>
 
-        <div className="p-3 sm:p-3.5 flex-1 flex flex-col">
-          <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
-            <span className="font-medium truncate">{product.brand}</span>
-            <span aria-hidden="true">·</span>
-            <span className="inline-flex items-center gap-0.5 text-slate-700 font-semibold tabular-nums shrink-0">
-              <Star className="w-3 h-3 text-amber-500 fill-amber-400" />
+        <div className="pt-1.5 flex-1 flex flex-col">
+          <div className="flex items-center justify-between gap-1 text-[10px] text-[#888888] leading-none">
+            <span className="truncate">{product.brand}</span>
+            <span className="inline-flex items-center gap-0.5 text-[#191645] font-bold tabular-nums shrink-0">
+              <Star className="w-2.5 h-2.5 text-[#43C6AC] fill-[#43C6AC]" />
               {product.rating.toFixed(1)}
             </span>
           </div>
 
-          <h3 className="mt-1 text-sm font-bold text-slate-900 leading-snug line-clamp-2">
+          <h3 className="mt-1 text-[11.5px] font-bold text-[#191645] leading-[1.3] line-clamp-2 min-h-[1.85rem]">
             {product.name[lang]}
           </h3>
-          <p className="mt-0.5 text-[11px] text-slate-500 line-clamp-1">
-            {product.subtitle[lang]}
-          </p>
+          {!compact && (
+            <p className="mt-0.5 text-[10px] text-[#888888] line-clamp-1 leading-tight">
+              {product.subtitle[lang]}
+            </p>
+          )}
         </div>
       </button>
 
-      <div className="px-3 pb-3 sm:px-3.5 sm:pb-3.5 pt-1 flex items-end justify-between gap-2">
+      <div className="pt-1.5 mt-1.5 border-t border-[#F4F4F0] flex items-center justify-between gap-1">
         <div className="min-w-0">
-          <div className="flex items-baseline gap-1.5 flex-wrap">
-            <span className="text-sm sm:text-base font-bold text-slate-900 tabular-nums">
-              {product.price} {lang === 'ar' ? 'ج.م.' : 'EGP'}
+          <div className="flex items-baseline gap-1 flex-wrap">
+            <span className="text-[13px] font-bold text-[#191645] tabular-nums leading-none">
+              {product.price}
+              <span className="text-[9.5px] font-medium text-[#666666] ms-0.5">
+                {lang === 'ar' ? 'ج.م.' : 'EGP'}
+              </span>
             </span>
             {product.originalPrice && (
-              <span className="text-[11px] text-slate-400 line-through tabular-nums">
+              <span className="text-[9.5px] text-[#888888] line-through tabular-nums leading-none">
                 {product.originalPrice}
               </span>
             )}
           </div>
-          <p className="text-[10px] text-[#0B53A8] font-medium tabular-nums">
-            +{product.pointsEarned} {lang === 'ar' ? 'نقطة' : 'pts'}
-          </p>
+          {!product.inStock && (
+            <p className="mt-0.5 text-[9.5px] font-bold text-[#148C76] leading-none">
+              {lang === 'ar' ? 'احجز لغداً' : 'Reserve'}
+            </p>
+          )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => onAdd(product)}
-          aria-label={
-            lang === 'ar' ? `إضافة ${product.name.ar} للسلة` : `Add ${product.name.en} to cart`
-          }
-          className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all active:scale-95 shrink-0 cursor-pointer ${
-            quantityInCart > 0
-              ? 'bg-[#0B53A8] text-white shadow-xs'
-              : 'bg-[#F1F5FB] text-[#0B53A8] hover:bg-[#0B53A8] hover:text-white'
-          }`}
-        >
-          {quantityInCart > 0 ? (
-            <span className="text-xs font-bold tabular-nums">{quantityInCart}</span>
-          ) : (
-            <Plus className="w-4 h-4" />
-          )}
-        </button>
+        {/* Compact Quick Action Button */}
+        {product.inStock ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onAdd(product);
+            }}
+            aria-label={
+              lang === 'ar' ? `إضافة ${product.name.ar} للسلة` : `Add ${product.name.en} to cart`
+            }
+            className={`w-7 h-7 rounded-lg flex items-center justify-center active:scale-95 transition-all shrink-0 cursor-pointer ${
+              quantityInCart > 0
+                ? 'bg-[#43C6AC] text-[#191645]'
+                : 'bg-[#191645] hover:bg-[#26225E] text-[#43C6AC]'
+            }`}
+          >
+            {quantityInCart > 0 ? (
+              <span className="text-[11px] font-bold tabular-nums">{quantityInCart}</span>
+            ) : (
+              <Plus className="w-3.5 h-3.5" />
+            )}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => onSelect(product)}
+            aria-label={lang === 'ar' ? 'عرض البدائل المتوفرة' : 'View alternatives'}
+            className="h-7 px-2 rounded-lg bg-[#E8F8F4] text-[#148C76] text-[10px] font-bold flex items-center gap-0.5 shrink-0 active:scale-95 transition-transform cursor-pointer"
+          >
+            <ArrowLeftRight className="w-3 h-3" />
+            <span>{lang === 'ar' ? 'بدائل' : 'Alt'}</span>
+          </button>
+        )}
       </div>
-    </motion.article>
+    </article>
   );
 }
 
@@ -128,30 +289,26 @@ export function BestSellerSlider({
   const isRtl = lang === 'ar';
 
   return (
-    <section aria-label={lang === 'ar' ? 'المنتجات الأكثر طلباً' : 'Best Selling Products'}>
-      <div className="flex items-center justify-between mb-3">
-        <div>
-          <h2 className="text-base sm:text-lg font-bold text-slate-900">
-            {lang === 'ar' ? 'المنتجات الأكثر طلباً' : 'Best Sellers'}
-          </h2>
-          <p className="text-xs text-slate-500">
-            {lang === 'ar'
-              ? 'الأدوية ومنتجات العناية الأعلى تقييماً'
-              : 'Top-rated medicines, vitamins & skincare'}
-          </p>
-        </div>
+    <section
+      aria-label={lang === 'ar' ? 'المنتجات الأكثر طلباً' : 'Best Selling Products'}
+      className="space-y-2"
+    >
+      <div className="flex items-center justify-between">
+        <h2 className="text-[13.5px] font-bold text-[#191645]">
+          {lang === 'ar' ? 'الأكثر طلباً' : 'Best Sellers'}
+        </h2>
         <button
           type="button"
           onClick={onViewAll}
-          className="inline-flex items-center gap-1 min-h-[40px] px-2 text-xs sm:text-sm font-semibold text-[#0B53A8] hover:text-[#073D80] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-0.5 text-[11.5px] font-bold text-[#148C76] hover:text-[#191645] whitespace-nowrap shrink-0 cursor-pointer"
         >
-          <span>{lang === 'ar' ? 'عرض الكل' : 'View All'}</span>
-          {isRtl ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+          <span>{lang === 'ar' ? 'عرض الكل' : 'See all'}</span>
+          {isRtl ? <ChevronLeft className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
         </button>
       </div>
 
-      {/* Mobile horizontal slider */}
-      <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1">
+      {/* Edge-to-Edge Mobile Horizontal Carousel */}
+      <div className="-mx-3 px-3 scroll-px-3 flex gap-2 overflow-x-auto snap-x snap-mandatory no-scrollbar pb-0.5">
         {products.map((product) => (
           <ProductCard
             key={product.id}
@@ -174,13 +331,19 @@ interface CatalogViewProps {
   activeCategory: CategoryId;
   searchQuery: string;
   offersOnly: boolean;
+  lastOrdersOnly: boolean;
+  lastOrderedIds: string[];
   onCategoryChange: (cat: CategoryId) => void;
   onSearchChange: (q: string) => void;
   onToggleOffersOnly: () => void;
+  onToggleLastOrdersOnly: () => void;
   getQty: (id: string) => number;
   onSelect: (product: Product) => void;
   onAdd: (product: Product) => void;
+  onAskPharmacist?: () => void;
 }
+
+const INITIAL_PAGE_SIZE = 6;
 
 export function CatalogView({
   products,
@@ -188,16 +351,32 @@ export function CatalogView({
   activeCategory,
   searchQuery,
   offersOnly,
+  lastOrdersOnly,
+  lastOrderedIds,
   onCategoryChange,
   onSearchChange,
   onToggleOffersOnly,
+  onToggleLastOrdersOnly,
   getQty,
   onSelect,
   onAdd,
+  onAskPharmacist,
 }: CatalogViewProps) {
+  const [visibleCount, setVisibleCount] = useState(INITIAL_PAGE_SIZE);
+  const [isLoadingSkeleton, setIsLoadingSkeleton] = useState(false);
+
+  // Page 7: Brief layout-matched skeleton transition when changing category or toggle filter
+  useEffect(() => {
+    setVisibleCount(INITIAL_PAGE_SIZE);
+    setIsLoadingSkeleton(true);
+    const t = window.setTimeout(() => setIsLoadingSkeleton(false), 180);
+    return () => window.clearTimeout(t);
+  }, [activeCategory, offersOnly, lastOrdersOnly]);
+
   const filtered = products.filter((p) => {
     const matchCategory = activeCategory === 'all' || p.category === activeCategory;
     const matchOffer = !offersOnly || Boolean(p.isOffer || p.originalPrice);
+    const matchLastOrder = !lastOrdersOnly || lastOrderedIds.includes(p.id);
     const q = searchQuery.trim().toLowerCase();
     const matchSearch =
       !q ||
@@ -206,53 +385,53 @@ export function CatalogView({
       p.brand.toLowerCase().includes(q) ||
       p.activeIngredient.ar.toLowerCase().includes(q) ||
       p.activeIngredient.en.toLowerCase().includes(q);
-    return matchCategory && matchOffer && matchSearch;
+    return matchCategory && matchOffer && matchLastOrder && matchSearch;
   });
 
+  const visibleItems = filtered.slice(0, visibleCount);
+  const remainingCount = Math.max(0, filtered.length - visibleItems.length);
+
+  // Smart البدائل (Alternatives) whenever a medicine isn't found in catalog!
+  const smartAlt = filtered.length === 0 ? getSmartAlternatives(searchQuery, products) : null;
+
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-2.5">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900">
-            {lang === 'ar' ? 'أقسام الصيدلية والمنتجات' : 'Pharmacy Catalog'}
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
-            {lang === 'ar'
-              ? `${filtered.length} منتج أصلي معتمد مع توصيل سريع`
-              : `${filtered.length} authentic pharmacy essentials ready for dispatch`}
-          </p>
+    <div className="space-y-2.5">
+      {/* Compact Search + My Last Orders Row */}
+      <div className="flex items-center gap-2">
+        <div className="relative flex-1">
+          <Search className="w-3.5 h-3.5 text-[#888888] absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder={
+              lang === 'ar'
+                ? 'ابحث عن دواء (جرب: كونجستال أو أوجمنتين)...'
+                : 'Search medicine (try: Congestal or Augmentin)...'
+            }
+            className="w-full h-9 ps-8 pe-3 rounded-xl bg-white border border-[#191645]/8 text-xs font-medium text-[#191645] placeholder:text-[#888888] focus:outline-none focus:ring-2 focus:ring-[#43C6AC]"
+          />
         </div>
 
         <button
           type="button"
-          onClick={onToggleOffersOnly}
-          className={`inline-flex items-center gap-2 min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer self-start ${
-            offersOnly
-              ? 'bg-[#DC2626] text-white'
-              : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
+          onClick={onToggleLastOrdersOnly}
+          className={`inline-flex items-center gap-1 h-9 px-2.5 rounded-xl text-[11px] font-bold active:scale-95 transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+            lastOrdersOnly
+              ? 'bg-[#43C6AC] text-[#191645]'
+              : 'bg-white border border-[#191645]/8 text-[#191645]'
           }`}
         >
-          {offersOnly && <Check className="w-4 h-4" />}
-          <span>{lang === 'ar' ? 'العروض والخصومات فقط' : 'Offers & Discounts Only'}</span>
+          {lastOrdersOnly ? (
+            <Check className="w-3.5 h-3.5" />
+          ) : (
+            <RotateCcw className="w-3.5 h-3.5 text-[#43C6AC]" />
+          )}
+          <span>{lang === 'ar' ? 'آخر طلباتي' : 'Last Orders'}</span>
         </button>
       </div>
 
-      {/* Search input */}
-      <div className="relative">
-        <Search className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-4 pointer-events-none" />
-        <input
-          type="search"
-          value={searchQuery}
-          onChange={(e) => onSearchChange(e.target.value)}
-          placeholder={
-            lang === 'ar'
-              ? 'ابحث بالاسم التجاري أو المادة الفعالة...'
-              : 'Search by product name, brand, or active ingredient...'
-          }
-          className="w-full min-h-[46px] ps-11 pe-4 rounded-2xl bg-white border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#0B53A8] focus:ring-2 focus:ring-[#0B53A8]/15"
-        />
-      </div>
-
+      {/* Category Quick Filter Bar */}
       <CategoryFilterBar
         categories={CATEGORIES}
         activeCategory={activeCategory}
@@ -260,40 +439,141 @@ export function CatalogView({
         onSelect={onCategoryChange}
       />
 
-      {filtered.length === 0 ? (
-        <div className="rounded-3xl bg-white border border-slate-200/80 p-10 text-center">
-          <p className="text-base font-bold text-slate-900">
-            {lang === 'ar' ? 'لا توجد منتجات مطابقة لبحثك' : 'No matching products found'}
-          </p>
-          <p className="mt-1 text-sm text-slate-500">
-            {lang === 'ar'
-              ? 'جرّب البحث بكلمة أخرى أو تصفح كل الأقسام.'
-              : 'Try a different keyword or reset the active filters.'}
-          </p>
+      {/* Compact Results Count + Dismissible Deals Chip */}
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[11px] text-[#888888] tabular-nums">
+          {lastOrdersOnly
+            ? lang === 'ar'
+              ? `آخر طلباتك (${filtered.length})`
+              : `Your last orders (${filtered.length})`
+            : filtered.length === 0 && searchQuery.trim()
+              ? lang === 'ar'
+                ? `لم نجد "${searchQuery.trim()}" — نعرض لك البدائل المتوفرة`
+                : `"${searchQuery.trim()}" not available — showing alternatives`
+              : lang === 'ar'
+                ? `عرض ${visibleItems.length} من ${filtered.length} منتج`
+                : `Showing ${visibleItems.length} of ${filtered.length} items`}
+        </p>
+
+        {offersOnly && (
           <button
             type="button"
-            onClick={() => {
-              onCategoryChange('all');
-              onSearchChange('');
-              if (offersOnly) onToggleOffersOnly();
-            }}
-            className="mt-4 min-h-[42px] px-5 py-2 rounded-xl bg-[#0B53A8] text-white text-sm font-semibold hover:bg-[#073D80] transition-colors cursor-pointer"
+            onClick={onToggleOffersOnly}
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#E8F8F4] text-[#148C76] text-[10.5px] font-bold cursor-pointer"
           >
-            {lang === 'ar' ? 'عرض جميع المنتجات' : 'Show All Products'}
+            <span>{lang === 'ar' ? 'الخصومات فقط' : 'Deals Only'}</span>
+            <X className="w-3 h-3" />
           </button>
+        )}
+      </div>
+
+      {/* ==================== SKELETON / SMART ALTERNATIVES (البدائل) / PAGINATED GRID ==================== */}
+      {isLoadingSkeleton ? (
+        <div className="grid grid-cols-2 gap-2" aria-busy="true">
+          {[0, 1, 2, 3].map((i) => (
+            <ProductCardSkeleton key={i} />
+          ))}
+        </div>
+      ) : filtered.length === 0 && smartAlt ? (
+        <div className="space-y-3">
+          {/* Smart Medicine Not Found → البدائل Header Banner */}
+          <div className="bento-navy-card p-3.5 space-y-2.5">
+            <div className="flex items-start gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-white/10 text-[#43C6AC] flex items-center justify-center shrink-0">
+                <ArrowLeftRight className="w-4.5 h-4.5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-white leading-snug">
+                  {searchQuery.trim()
+                    ? lang === 'ar'
+                      ? `"${searchQuery.trim()}" غير متوفر حالياً — إليك البدائل المتاحة`
+                      : `"${searchQuery.trim()}" is unavailable — Available Alternatives`
+                    : lang === 'ar'
+                      ? 'البدائل المتوفرة الآن في الصيدلية'
+                      : 'Available Alternatives in Stock'}
+                </p>
+                <p className="mt-0.5 text-[10.5px] text-white/75 leading-snug">
+                  {smartAlt.reason[lang]}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {onAskPharmacist && (
+                <button
+                  type="button"
+                  onClick={onAskPharmacist}
+                  className="flex-1 h-8 px-3 rounded-lg bg-[#43C6AC] text-[#191645] text-[11px] font-bold inline-flex items-center justify-center gap-1.5 active:scale-95 transition-transform cursor-pointer"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  <span>{lang === 'ar' ? 'اسأل الصيدلي عن البديل' : 'Ask Pharmacist'}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  onCategoryChange('all');
+                  onSearchChange('');
+                  if (offersOnly) onToggleOffersOnly();
+                  if (lastOrdersOnly) onToggleLastOrdersOnly();
+                }}
+                className="h-8 px-3 rounded-lg bg-white/12 text-white text-[11px] font-bold hover:bg-white/20 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {lang === 'ar' ? 'كل المنتجات' : 'All items'}
+              </button>
+            </div>
+          </div>
+
+          {/* Available البدائل Grid (Never a dead end!) */}
+          <div className="space-y-1.5">
+            <h3 className="text-xs font-bold text-[#191645]">
+              {lang === 'ar' ? 'البدائل المتوفرة للتوصيل خلال 30 دقيقة' : 'Available Alternatives (30-Min Delivery)'}
+            </h3>
+            <div className="grid grid-cols-2 gap-2">
+              {smartAlt.alternatives.map((product) => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  lang={lang}
+                  quantityInCart={getQty(product.id)}
+                  onSelect={onSelect}
+                  onAdd={onAdd}
+                  badgeText={lang === 'ar' ? 'بديل متوفر' : 'Alternative'}
+                />
+              ))}
+            </div>
+          </div>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-3">
-          {filtered.map((product) => (
-            <ProductCard
-              key={product.id}
-              product={product}
-              lang={lang}
-              quantityInCart={getQty(product.id)}
-              onSelect={onSelect}
-              onAdd={onAdd}
-            />
-          ))}
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-2">
+            {visibleItems.map((product) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                lang={lang}
+                quantityInCart={getQty(product.id)}
+                onSelect={onSelect}
+                onAdd={onAdd}
+              />
+            ))}
+          </div>
+
+          {/* Page 14 Playbook: Controlled "Load More" button over uncontrolled infinite scroll */}
+          {remainingCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setVisibleCount((c) => c + INITIAL_PAGE_SIZE)}
+              className="w-full h-10 rounded-xl bg-white border border-[#191645]/10 hover:bg-[#EEEEEA] text-xs font-bold text-[#191645] flex items-center justify-center gap-1.5 active:scale-[0.99] transition-all cursor-pointer tabular-nums"
+            >
+              <ChevronDown className="w-4 h-4 text-[#43C6AC]" />
+              <span>
+                {lang === 'ar'
+                  ? `عرض المزيد (${remainingCount} منتج متبقي)`
+                  : `Load More (${remainingCount} remaining)`}
+              </span>
+            </button>
+          )}
         </div>
       )}
     </div>

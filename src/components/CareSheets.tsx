@@ -4,7 +4,6 @@ import {
   Camera,
   Check,
   CheckCircle2,
-  Clock,
   FileText,
   MapPin,
   Minus,
@@ -24,11 +23,17 @@ import type {
   CartItem,
   ChatMessage,
   Language,
+  MealRelation,
   MedicationReminder,
   OrderTrackingInfo,
   Product,
 } from '../types/pharmacy';
 import { ProductVisual } from './ProductVisual';
+import {
+  getMealMeta,
+  PillIconsVisual,
+  VisualReminderCard,
+} from './MedicationReminderWidgets';
 
 interface SheetWrapperProps {
   open: boolean;
@@ -63,7 +68,7 @@ export function BottomSheet({ open, onClose, title, subtitle, children }: SheetW
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
             onClick={onClose}
-            className="absolute inset-0 bg-slate-900/45 backdrop-blur-xs"
+            className="absolute inset-0 bg-[#191645]/45 backdrop-blur-xs"
           />
 
           <motion.div
@@ -71,23 +76,23 @@ export function BottomSheet({ open, onClose, title, subtitle, children }: SheetW
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 40, opacity: 0 }}
             transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-            className="relative z-10 w-full max-h-[86%] rounded-t-3xl bg-white shadow-2xl flex flex-col overflow-hidden"
+            className="relative z-10 w-full max-h-[86%] rounded-t-[28px] bg-white shadow-2xl flex flex-col overflow-hidden"
           >
             {/* Mobile grab handle */}
             <div className="pt-3 pb-1 flex justify-center shrink-0">
-              <span className="w-10 h-1.5 rounded-full bg-slate-200" />
+              <span className="w-10 h-1.5 rounded-full bg-[#EEEEEA]" />
             </div>
 
-            <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
+            <div className="px-5 py-3 border-b border-[#F0F0EC] flex items-center justify-between gap-3 shrink-0">
               <div className="min-w-0">
-                <h2 className="text-base font-bold text-slate-900 truncate">{title}</h2>
-                {subtitle && <p className="text-xs text-slate-500 truncate mt-0.5">{subtitle}</p>}
+                <h2 className="text-base font-bold text-[#191645] truncate">{title}</h2>
+                {subtitle && <p className="text-xs text-[#888888] truncate mt-0.5">{subtitle}</p>}
               </div>
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Close"
-                className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                className="w-9 h-9 rounded-xl bg-[#F7F7F5] hover:bg-[#EEEEEA] text-[#191645] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -101,40 +106,65 @@ export function BottomSheet({ open, onClose, title, subtitle, children }: SheetW
   );
 }
 
-/* ==================== CART & CHECKOUT SHEET ==================== */
+/* ==================== CART & 3-STEP GUEST CHECKOUT SHEET (Pages 1, 4, 16, 19, 20, 22) ==================== */
 interface CartSheetProps {
   open: boolean;
   onClose: () => void;
   lang: Language;
   items: CartItem[];
+  allProducts?: Product[];
   points: number;
   promoCode: string;
   onPromoChange: (code: string) => void;
+  onAddProduct?: (product: Product) => void;
   onUpdateQty: (productId: string, delta: number) => void;
   onRemove: (productId: string) => void;
   onCheckout: (usePoints: boolean, finalTotal: number, pointsUsed: number, pointsEarned: number) => void;
+  onOpenTracking?: () => void;
+  onOpenPharmacist?: () => void;
 }
+
+const FREE_DELIVERY_THRESHOLD = 300;
 
 export function CartSheet({
   open,
   onClose,
   lang,
   items,
+  allProducts = [],
   points,
   promoCode,
   onPromoChange,
+  onAddProduct,
   onUpdateQty,
   onRemove,
   onCheckout,
+  onOpenTracking,
+  onOpenPharmacist,
 }: CartSheetProps) {
+  const [step, setStep] = useState<1 | 2 | 3>(1);
   const [promoInput, setPromoInput] = useState(promoCode);
   const [usePoints, setUsePoints] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<'cod' | 'card'>('cod');
+  const [deliverySpeed, setDeliverySpeed] = useState<'express' | 'scheduled'>('express');
+  const [guestName, setGuestName] = useState(lang === 'ar' ? 'محمد أحمد' : 'Mohamed Ahmed');
+  const [guestPhone, setGuestPhone] = useState('0100 452 8891');
+  const [guestAddress, setGuestAddress] = useState(
+    lang === 'ar' ? 'شارع 9، المعادي، القاهرة — شقة 4' : 'Road 9, Maadi, Cairo — Apt 4'
+  );
+  const [detailsSaved, setDetailsSaved] = useState(false);
   const [orderPlaced, setOrderPlaced] = useState<string | null>(null);
 
   useEffect(() => {
     setPromoInput(promoCode);
   }, [promoCode]);
+
+  useEffect(() => {
+    if (!open) {
+      setStep(1);
+      setDetailsSaved(false);
+    }
+  }, [open]);
 
   const subtotal = items.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
   const normalizedCode = promoCode.trim().toUpperCase();
@@ -146,7 +176,13 @@ export function CartSheet({
         : normalizedCode === 'PTS10'
           ? Math.min(10, subtotal)
           : 0;
-  const deliveryFee = subtotal === 0 || subtotal >= 300 || normalizedCode === 'FREEDEL' ? 0 : 25;
+
+  const freeDeliveryUnlocked = subtotal >= FREE_DELIVERY_THRESHOLD || normalizedCode === 'FREEDEL';
+  const amountLeftForFree = Math.max(0, FREE_DELIVERY_THRESHOLD - subtotal);
+  const freeProgressPct = Math.min(100, Math.round((subtotal / FREE_DELIVERY_THRESHOLD) * 100));
+
+  const baseDeliveryFee = deliverySpeed === 'express' ? 25 : 15;
+  const deliveryFee = subtotal === 0 || freeDeliveryUnlocked ? 0 : baseDeliveryFee;
 
   const maxPointsDiscount = Math.min(Math.floor(points / 10), Math.max(0, subtotal - promoDiscount));
   const pointsUsed = usePoints ? maxPointsDiscount * 10 : 0;
@@ -155,247 +191,574 @@ export function CartSheet({
   const finalTotal = Math.max(0, subtotal - promoDiscount - pointsDiscount + deliveryFee);
   const pointsEarned = Math.round(finalTotal / 10);
 
+  // Page 16: Pick an affordable in-stock bridge add-on not yet in cart
+  const cartIds = new Set(items.map((i) => i.product.id));
+  const bridgeAddon = allProducts
+    .filter((p) => p.inStock && !cartIds.has(p.id))
+    .sort((a, b) => a.price - b.price)[0];
+
   const handleConfirm = () => {
     const newOrderCode = `#SC-${Math.floor(4200 + Math.random() * 700)}`;
     onCheckout(usePoints, finalTotal, pointsUsed, pointsEarned);
     setOrderPlaced(newOrderCode);
     setUsePoints(false);
+    setStep(1);
   };
+
+  const stepLabels = [
+    { id: 1 as const, label: lang === 'ar' ? 'السلة' : 'Cart' },
+    { id: 2 as const, label: lang === 'ar' ? 'التوصيل' : 'Delivery' },
+    { id: 3 as const, label: lang === 'ar' ? 'الدفع' : 'Payment' },
+  ];
 
   return (
     <BottomSheet
       open={open}
       onClose={() => {
         setOrderPlaced(null);
+        setStep(1);
         onClose();
       }}
-      title={lang === 'ar' ? 'سلة المشتريات' : 'Your Pharmacy Cart'}
+      title={
+        orderPlaced
+          ? lang === 'ar'
+            ? 'تم تأكيد الطلب'
+            : 'Order Confirmed'
+          : step === 1
+            ? lang === 'ar'
+              ? 'سلة المشتريات'
+              : 'Your Cart'
+            : step === 2
+              ? lang === 'ar'
+                ? 'بيانات التوصيل (بدون تسجيل)'
+                : 'Guest Delivery Details'
+              : lang === 'ar'
+                ? 'تأكيد والدفع'
+                : 'Review & Pay'
+      }
       subtitle={
-        lang === 'ar'
-          ? 'توصيل فوري للمعادي، القاهرة خلال 30 دقيقة'
-          : '30-min express dispatch to Maadi, Cairo'
+        orderPlaced
+          ? lang === 'ar'
+            ? 'جاري تجهيز طلبك من فرع المعادي'
+            : 'Preparing now at Maadi Branch'
+          : lang === 'ar'
+            ? `خطوة ${step} من 3 · بدون رسوم خفية`
+            : `Step ${step} of 3 · No hidden fees`
       }
     >
       {orderPlaced ? (
-        <div className="py-6 text-center space-y-4">
-          <div className="w-16 h-16 rounded-2xl bg-[#EDF8EF] text-[#15803D] flex items-center justify-center mx-auto">
-            <CheckCircle2 className="w-9 h-9" />
+        /* Page 11 & 19: Instant confirmation with immediate next actions + optional post-order save */
+        <div className="py-3 text-center space-y-3.5">
+          <div className="w-14 h-14 rounded-2xl bg-[#E8F8F4] text-[#43C6AC] flex items-center justify-center mx-auto">
+            <CheckCircle2 className="w-8 h-8" />
           </div>
           <div>
-            <h3 className="text-lg font-bold text-slate-900">
-              {lang === 'ar' ? 'تم تأكيد طلبك بنجاح' : 'Order Confirmed'}
+            <h3 className="text-base font-bold text-[#191645]">
+              {lang === 'ar' ? `تم استلام طلبك ${orderPlaced}` : `Got it! Order ${orderPlaced}`}
             </h3>
-            <p className="mt-1 text-sm text-slate-600 tabular-nums">
+            <p className="mt-1 text-xs text-[#666666]">
               {lang === 'ar'
-                ? `رقم الطلب ${orderPlaced} · جاري التجهيز من فرع المعادي`
-                : `Order ${orderPlaced} · Preparing at Maadi Branch`}
+                ? 'بدأ الصيدلي بتجهيز طلبك الآن. سيصلك خلال 25–30 دقيقة.'
+                : 'A pharmacist is packing your order now. Arriving in 25–30 minutes.'}
             </p>
           </div>
+
+          {/* Page 19: Optional save details AFTER ordering (never before!) */}
           <button
             type="button"
-            onClick={() => {
-              setOrderPlaced(null);
-              onClose();
-            }}
-            className="w-full min-h-[46px] rounded-xl bg-[#0B53A8] text-white text-sm font-semibold hover:bg-[#073D80] transition-colors cursor-pointer"
+            onClick={() => setDetailsSaved(true)}
+            className={`w-full rounded-xl p-2.5 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+              detailsSaved
+                ? 'bg-[#E8F8F4] text-[#148C76]'
+                : 'bg-[#F7F7F5] text-[#191645] hover:bg-[#EEEEEA]'
+            }`}
           >
-            {lang === 'ar' ? 'تتبع طلبي الآن' : 'Done'}
+            <Check className="w-3.5 h-3.5 text-[#43C6AC]" />
+            <span>
+              {detailsSaved
+                ? lang === 'ar'
+                  ? 'تم حفظ عنوانك للطلب القادم بنقرة واحدة'
+                  : 'Address saved for 1-tap next order'
+                : lang === 'ar'
+                  ? 'حفظ بيانات التوصيل للطلب القادم (اختياري)'
+                  : 'Save my details for next time (optional)'}
+            </span>
           </button>
+
+          {/* Page 11: Immediate Next Steps */}
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                setOrderPlaced(null);
+                onClose();
+                onOpenTracking?.();
+              }}
+              className="h-10 rounded-xl bg-[#191645] text-white text-xs font-bold hover:bg-[#26225E] transition-colors cursor-pointer"
+            >
+              {lang === 'ar' ? 'تتبع الطلب الآن' : 'Track Order Live'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setOrderPlaced(null);
+                onClose();
+                onOpenPharmacist?.();
+              }}
+              className="h-10 rounded-xl bg-[#E8F8F4] text-[#191645] text-xs font-bold hover:bg-[#43C6AC]/25 transition-colors cursor-pointer"
+            >
+              {lang === 'ar' ? 'تواصل مع الصيدلي' : 'Chat Pharmacist'}
+            </button>
+          </div>
         </div>
       ) : items.length === 0 ? (
-        <div className="py-10 text-center space-y-3">
-          <div className="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
-            <ShoppingBag className="w-7 h-7" />
+        <div className="py-8 text-center space-y-2.5">
+          <div className="w-12 h-12 rounded-2xl bg-[#F7F7F5] text-[#888888] flex items-center justify-center mx-auto">
+            <ShoppingBag className="w-6 h-6" />
           </div>
-          <p className="text-base font-bold text-slate-900">
+          <p className="text-sm font-bold text-[#191645]">
             {lang === 'ar' ? 'سلتك فارغة حالياً' : 'Your cart is empty'}
           </p>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-[#888888]">
             {lang === 'ar'
-              ? 'أضف أدويتك أو منتجات العناية المفضلة للاستفادة من نقاطي.'
-              : 'Add medicines, vitamins, or skincare to start earning points.'}
+              ? 'أضف أدويتك أو منتجات العناية المفضلة للاستفادة من التوصيل المجاني.'
+              : 'Add medicines or skincare to unlock free delivery.'}
           </p>
         </div>
       ) : (
-        <div className="space-y-4">
-          <ul className="divide-y divide-slate-100">
-            {items.map(({ product, quantity }) => (
-              <li key={product.id} className="py-3 flex items-center gap-3">
-                <div className="w-16 h-16 rounded-xl bg-[#F5F7FB] overflow-hidden shrink-0">
-                  <ProductVisual product={product} lang={lang} />
+        <div className="space-y-3.5">
+          {/* ==================== PAGE 22: 3-STEP TAPPABLE PROGRESS BAR ==================== */}
+          <div className="grid grid-cols-3 gap-1.5 bg-[#F7F7F5] p-1 rounded-xl">
+            {stepLabels.map((s) => {
+              const isCurrent = step === s.id;
+              const isDone = step > s.id;
+              const canJump = s.id <= step;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  disabled={!canJump}
+                  onClick={() => canJump && setStep(s.id)}
+                  className={`h-8 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition-all ${
+                    isCurrent
+                      ? 'bg-[#191645] text-white shadow-xs'
+                      : isDone
+                        ? 'bg-white text-[#148C76] cursor-pointer'
+                        : 'text-[#888888] cursor-default'
+                  }`}
+                >
+                  <span
+                    className={`w-4 h-4 rounded-full text-[9.5px] flex items-center justify-center tabular-nums ${
+                      isCurrent
+                        ? 'bg-[#43C6AC] text-[#191645]'
+                        : isDone
+                          ? 'bg-[#E8F8F4] text-[#148C76]'
+                          : 'bg-[#EEEEEA] text-[#888888]'
+                    }`}
+                  >
+                    {isDone ? <Check className="w-2.5 h-2.5" /> : s.id}
+                  </span>
+                  <span>{s.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* ==================== STEP 1: CART + FREE-DELIVERY PROGRESS BAR + BRIDGE ADD-ON ==================== */}
+          {step === 1 && (
+            <div className="space-y-3">
+              {/* Page 16: Free-Shipping Progress Bar */}
+              <div className="rounded-xl bg-[#F7F7F5] p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-bold text-[#191645] tabular-nums">
+                    {freeDeliveryUnlocked
+                      ? lang === 'ar'
+                        ? 'حصلت على التوصيل السريع المجاني!'
+                        : 'You unlocked Free Express Delivery!'
+                      : lang === 'ar'
+                        ? `باقي ${amountLeftForFree} ج.م. للتوصيل المجاني`
+                        : `You're ${amountLeftForFree} EGP away from free delivery`}
+                  </span>
+                  <span className="text-[11px] font-bold text-[#148C76] tabular-nums">
+                    {freeProgressPct}%
+                  </span>
                 </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-bold text-slate-900 truncate">{product.name[lang]}</p>
-                  <p className="text-xs text-slate-500 tabular-nums mt-0.5">
-                    {product.price} {lang === 'ar' ? 'ج.م.' : 'EGP'}
-                  </p>
-                  <div className="mt-2 flex items-center gap-2">
+
+                <div className="h-2 w-full rounded-full bg-[#E5E5DF] overflow-hidden">
+                  <div
+                    style={{ width: `${freeProgressPct}%` }}
+                    className="h-full rounded-full bg-[#43C6AC] transition-all duration-300"
+                  />
+                </div>
+
+                {/* Page 16: 1-Tap Small Add-On Right Below Progress Bar */}
+                {!freeDeliveryUnlocked && bridgeAddon && onAddProduct && (
+                  <div className="pt-1.5 border-t border-[#E8E8E2] flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="w-9 h-9 rounded-lg bg-white overflow-hidden shrink-0">
+                        <ProductVisual product={bridgeAddon} lang={lang} />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-bold text-[#148C76]">
+                          {lang === 'ar' ? 'أضفه لتقترب من الشحن المجاني' : 'Quick add to reach free shipping'}
+                        </p>
+                        <p className="text-[11.5px] font-bold text-[#191645] truncate">
+                          {bridgeAddon.name[lang]} ·{' '}
+                          <span className="tabular-nums">
+                            {bridgeAddon.price} {lang === 'ar' ? 'ج.م.' : 'EGP'}
+                          </span>
+                        </p>
+                      </div>
+                    </div>
                     <button
                       type="button"
-                      onClick={() => onUpdateQty(product.id, -1)}
-                      aria-label="Decrease quantity"
-                      className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 cursor-pointer"
+                      onClick={() => onAddProduct(bridgeAddon)}
+                      className="h-7 px-2.5 rounded-lg bg-[#191645] text-[#43C6AC] text-[11px] font-bold whitespace-nowrap shrink-0 active:scale-95 transition-transform cursor-pointer"
                     >
-                      <Minus className="w-3.5 h-3.5" />
-                    </button>
-                    <span className="text-xs font-bold tabular-nums w-5 text-center">{quantity}</span>
-                    <button
-                      type="button"
-                      onClick={() => onUpdateQty(product.id, 1)}
-                      aria-label="Increase quantity"
-                      className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 cursor-pointer"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
+                      {lang === 'ar' ? '+ أضف' : '+ Add'}
                     </button>
                   </div>
+                )}
+              </div>
+
+              {/* Cart Items */}
+              <ul className="divide-y divide-[#F0F0EC]">
+                {items.map(({ product, quantity, selectedPackLabel }) => (
+                  <li key={product.id} className="py-2.5 flex items-center gap-2.5">
+                    <div className="w-13 h-13 rounded-xl bg-[#F7F7F5] overflow-hidden shrink-0">
+                      <ProductVisual product={product} lang={lang} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-bold text-[#191645] truncate">
+                        {product.name[lang]}
+                      </p>
+                      <p className="text-[11px] text-[#888888] tabular-nums mt-0.5">
+                        {product.price} {lang === 'ar' ? 'ج.م.' : 'EGP'}
+                        {selectedPackLabel && ` · ${selectedPackLabel[lang]}`}
+                      </p>
+                      <div className="mt-1.5 flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => onUpdateQty(product.id, -1)}
+                          aria-label="Decrease quantity"
+                          className="w-7 h-7 rounded-lg bg-[#F7F7F5] hover:bg-[#EEEEEA] flex items-center justify-center text-[#191645] cursor-pointer"
+                        >
+                          <Minus className="w-3 h-3" />
+                        </button>
+                        <span className="text-xs font-bold text-[#191645] tabular-nums w-5 text-center">
+                          {quantity}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => onUpdateQty(product.id, 1)}
+                          aria-label="Increase quantity"
+                          className="w-7 h-7 rounded-lg bg-[#191645] text-[#43C6AC] flex items-center justify-center cursor-pointer"
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onRemove(product.id)}
+                      aria-label="Remove item"
+                      className="w-8 h-8 rounded-lg text-[#888888] hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center shrink-0 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+
+              {/* Page 20: Upfront Total Before Moving On (No Surprises!) */}
+              <div className="rounded-xl bg-[#F7F7F5] p-3 space-y-1.5 text-xs">
+                <div className="flex justify-between text-[#666666]">
+                  <span>{lang === 'ar' ? 'المجموع الفرعي' : 'Subtotal'}</span>
+                  <span className="tabular-nums font-bold text-[#191645]">
+                    {subtotal} {lang === 'ar' ? 'ج.م.' : 'EGP'}
+                  </span>
                 </div>
+                <div className="flex justify-between text-[#666666]">
+                  <span>{lang === 'ar' ? 'التوصيل (المعادي)' : 'Delivery (Maadi)'}</span>
+                  <span className="tabular-nums font-bold text-[#148C76]">
+                    {deliveryFee === 0
+                      ? lang === 'ar'
+                        ? 'مجاني'
+                        : 'Free'
+                      : `${deliveryFee} ${lang === 'ar' ? 'ج.م.' : 'EGP'}`}
+                  </span>
+                </div>
+                <div className="pt-1.5 border-t border-[#E8E8E2] flex justify-between text-sm font-bold text-[#191645]">
+                  <span>{lang === 'ar' ? 'الإجمالي الواضح' : 'Upfront Total'}</span>
+                  <span className="tabular-nums">
+                    {finalTotal} {lang === 'ar' ? 'ج.م.' : 'EGP'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Pages 4 & 19: Continue as Guest — No login wall! */}
+              <div className="space-y-1.5">
                 <button
                   type="button"
-                  onClick={() => onRemove(product.id)}
-                  aria-label="Remove item"
-                  className="w-9 h-9 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center shrink-0 cursor-pointer"
+                  onClick={() => setStep(2)}
+                  className="w-full h-11 rounded-xl bg-[#191645] hover:bg-[#26225E] text-white text-xs font-bold shadow-sm active:scale-[0.99] transition-all cursor-pointer"
                 >
-                  <Trash2 className="w-4 h-4" />
+                  {lang === 'ar'
+                    ? `متابعة للتوصيل · ${finalTotal} ج.م.`
+                    : `Continue to Delivery · ${finalTotal} EGP`}
                 </button>
-              </li>
-            ))}
-          </ul>
-
-          {/* Promo code row */}
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={promoInput}
-              onChange={(e) => setPromoInput(e.target.value)}
-              placeholder={lang === 'ar' ? 'كود الخصم (مثال: SAVE10)' : 'Promo code (e.g. SAVE10)'}
-              className="flex-1 min-h-[42px] px-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm focus:outline-none focus:border-[#0B53A8]"
-            />
-            <button
-              type="button"
-              onClick={() => onPromoChange(promoInput)}
-              className="min-h-[42px] px-4 rounded-xl bg-[#142238] text-white text-xs font-semibold hover:bg-slate-800 transition-colors cursor-pointer whitespace-nowrap"
-            >
-              {lang === 'ar' ? 'تطبيق' : 'Apply'}
-            </button>
-          </div>
-
-          {/* Redeem Loyalty Points toggle */}
-          {points >= 10 && (
-            <button
-              type="button"
-              onClick={() => setUsePoints((v) => !v)}
-              className={`w-full rounded-2xl p-3.5 border flex items-center justify-between gap-3 text-start transition-colors cursor-pointer ${
-                usePoints
-                  ? 'bg-[#EEF5FC] border-[#0B53A8]'
-                  : 'bg-slate-50 border-slate-200 hover:border-slate-300'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-[#0B53A8] text-white flex items-center justify-center shrink-0">
-                  <Star className="w-4 h-4 fill-white" />
-                </div>
-                <div>
-                  <p className="text-xs sm:text-sm font-bold text-slate-900">
-                    {lang === 'ar' ? 'استخدم رصيد نقاطي للخصم' : 'Redeem My Points Balance'}
-                  </p>
-                  <p className="text-[11px] text-slate-600 tabular-nums">
-                    {lang === 'ar'
-                      ? `متاح ${points} نقطة = خصم ${maxPointsDiscount} ج.م.`
-                      : `${points} pts available = ${maxPointsDiscount} EGP off`}
-                  </p>
-                </div>
+                <p className="text-center text-[10.5px] text-[#888888]">
+                  {lang === 'ar'
+                    ? 'اطلب كضيف مباشرة — لا تحتاج لتسجيل حساب أو كلمة مرور'
+                    : 'Guest checkout enabled — no account or password required'}
+                </p>
               </div>
-              <span
-                className={`w-6 h-6 rounded-lg flex items-center justify-center border ${
-                  usePoints ? 'bg-[#0B53A8] border-[#0B53A8] text-white' : 'bg-white border-slate-300'
-                }`}
-              >
-                {usePoints && <Check className="w-4 h-4" />}
-              </span>
-            </button>
+            </div>
           )}
 
-          {/* Payment selector */}
-          <div className="grid grid-cols-2 gap-2">
-            {(
-              [
-                { id: 'cod', label: { ar: 'الدفع عند الاستلام', en: 'Cash on Delivery' } },
-                { id: 'card', label: { ar: 'بطاقة بنكية / محفظة', en: 'Card / Wallet' } },
-              ] as const
-            ).map((opt) => (
+          {/* ==================== STEP 2: MINIMAL GUEST DELIVERY (Page 1: Visible Labels, One Address) ==================== */}
+          {step === 2 && (
+            <div className="space-y-3">
+              {/* Minimal 3 fields with always-visible labels (Expedia rule: zero extra optional fields) */}
+              <div className="space-y-2.5">
+                <div>
+                  <label className="block text-[11px] font-bold text-[#191645] mb-1">
+                    {lang === 'ar' ? 'الاسم' : 'Full Name'}
+                  </label>
+                  <input
+                    type="text"
+                    value={guestName}
+                    onChange={(e) => setGuestName(e.target.value)}
+                    className="w-full h-10 px-3 rounded-xl bg-[#F7F7F5] text-xs font-medium text-[#191645] focus:outline-none focus:ring-2 focus:ring-[#43C6AC]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-[#191645] mb-1">
+                    {lang === 'ar' ? 'رقم الموبايل' : 'Mobile Number'}
+                  </label>
+                  <input
+                    type="tel"
+                    dir="ltr"
+                    value={guestPhone}
+                    onChange={(e) => setGuestPhone(e.target.value)}
+                    className="w-full h-10 px-3 rounded-xl bg-[#F7F7F5] text-xs font-medium text-[#191645] text-start focus:outline-none focus:ring-2 focus:ring-[#43C6AC]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-[#191645] mb-1">
+                    {lang === 'ar' ? 'عنوان التوصيل (يُستخدم للفاتورة تلقائياً)' : 'Delivery Address (Billing matched)'}
+                  </label>
+                  <input
+                    type="text"
+                    value={guestAddress}
+                    onChange={(e) => setGuestAddress(e.target.value)}
+                    className="w-full h-10 px-3 rounded-xl bg-[#F7F7F5] text-xs font-medium text-[#191645] focus:outline-none focus:ring-2 focus:ring-[#43C6AC]"
+                  />
+                </div>
+              </div>
+
+              {/* Delivery Speed Selector */}
+              <div className="space-y-1.5">
+                <p className="text-[11px] font-bold text-[#191645]">
+                  {lang === 'ar' ? 'موعد التوصيل' : 'Delivery Speed'}
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setDeliverySpeed('express')}
+                    className={`p-2.5 rounded-xl border text-start transition-all cursor-pointer ${
+                      deliverySpeed === 'express'
+                        ? 'border-[#191645] bg-[#E8F8F4]'
+                        : 'border-transparent bg-[#F7F7F5]'
+                    }`}
+                  >
+                    <p className="text-xs font-bold text-[#191645]">
+                      {lang === 'ar' ? 'فوري · 30 دقيقة' : 'Express · 30 min'}
+                    </p>
+                    <p className="text-[10.5px] font-bold text-[#148C76] mt-0.5 tabular-nums">
+                      {freeDeliveryUnlocked ? (lang === 'ar' ? 'مجاني' : 'Free') : lang === 'ar' ? '25 ج.م.' : '25 EGP'}
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setDeliverySpeed('scheduled')}
+                    className={`p-2.5 rounded-xl border text-start transition-all cursor-pointer ${
+                      deliverySpeed === 'scheduled'
+                        ? 'border-[#191645] bg-[#E8F8F4]'
+                        : 'border-transparent bg-[#F7F7F5]'
+                    }`}
+                  >
+                    <p className="text-xs font-bold text-[#191645]">
+                      {lang === 'ar' ? 'اليوم · خلال ساعتين' : 'Today · 2 hours'}
+                    </p>
+                    <p className="text-[10.5px] font-bold text-[#148C76] mt-0.5 tabular-nums">
+                      {freeDeliveryUnlocked ? (lang === 'ar' ? 'مجاني' : 'Free') : lang === 'ar' ? '15 ج.م.' : '15 EGP'}
+                    </p>
+                  </button>
+                </div>
+              </div>
+
               <button
-                key={opt.id}
                 type="button"
-                onClick={() => setPaymentMethod(opt.id)}
-                className={`min-h-[42px] px-3 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
-                  paymentMethod === opt.id
-                    ? 'bg-[#142238] text-white border-[#142238]'
-                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                }`}
+                disabled={!guestName.trim() || !guestPhone.trim() || !guestAddress.trim()}
+                onClick={() => setStep(3)}
+                className="w-full h-11 rounded-xl bg-[#191645] hover:bg-[#26225E] disabled:bg-[#EEEEEA] disabled:text-[#888888] text-white text-xs font-bold active:scale-[0.99] transition-all cursor-pointer disabled:cursor-not-allowed"
               >
-                {opt.label[lang]}
+                {lang === 'ar'
+                  ? `متابعة للدفع · ${finalTotal} ج.م.`
+                  : `Continue to Payment · ${finalTotal} EGP`}
               </button>
-            ))}
-          </div>
+            </div>
+          )}
 
-          {/* Summary */}
-          <div className="rounded-2xl bg-slate-50 p-4 space-y-2 text-xs sm:text-sm">
-            <div className="flex justify-between text-slate-600">
-              <span>{lang === 'ar' ? 'المجموع الفرعي' : 'Subtotal'}</span>
-              <span className="tabular-nums font-semibold">
-                {subtotal} {lang === 'ar' ? 'ج.م.' : 'EGP'}
-              </span>
-            </div>
-            {promoDiscount > 0 && (
-              <div className="flex justify-between text-[#15803D]">
-                <span>
-                  {lang === 'ar' ? `خصم الكود (${normalizedCode})` : `Promo (${normalizedCode})`}
-                </span>
-                <span className="tabular-nums font-semibold">
-                  -{promoDiscount} {lang === 'ar' ? 'ج.م.' : 'EGP'}
-                </span>
+          {/* ==================== STEP 3: CLEAR PAYMENT + EXACT AMOUNT CTA + REASSURANCE ==================== */}
+          {step === 3 && (
+            <div className="space-y-3">
+              {/* Promo code row */}
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={promoInput}
+                  onChange={(e) => setPromoInput(e.target.value)}
+                  placeholder={lang === 'ar' ? 'كود الخصم (مثال: SAVE10)' : 'Promo code (e.g. SAVE10)'}
+                  className="flex-1 h-9 px-3 rounded-xl bg-[#F7F7F5] text-xs text-[#191645] placeholder:text-[#888888] focus:outline-none focus:ring-2 focus:ring-[#43C6AC]"
+                />
+                <button
+                  type="button"
+                  onClick={() => onPromoChange(promoInput)}
+                  className="h-9 px-3.5 rounded-xl bg-[#191645] text-white text-xs font-bold hover:bg-[#26225E] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  {lang === 'ar' ? 'تطبيق' : 'Apply'}
+                </button>
               </div>
-            )}
-            {pointsDiscount > 0 && (
-              <div className="flex justify-between text-[#0B53A8]">
-                <span>{lang === 'ar' ? `خصم نقاطي (${pointsUsed} نقطة)` : `Points (${pointsUsed} pts)`}</span>
-                <span className="tabular-nums font-semibold">
-                  -{pointsDiscount} {lang === 'ar' ? 'ج.م.' : 'EGP'}
-                </span>
-              </div>
-            )}
-            <div className="flex justify-between text-slate-600">
-              <span>{lang === 'ar' ? 'التوصيل السريع' : 'Express Delivery'}</span>
-              <span className="tabular-nums font-semibold">
-                {deliveryFee === 0
-                  ? lang === 'ar'
-                    ? 'مجاني'
-                    : 'Free'
-                  : `${deliveryFee} ${lang === 'ar' ? 'ج.م.' : 'EGP'}`}
-              </span>
-            </div>
-            <div className="pt-2 border-t border-slate-200 flex justify-between text-base font-bold text-slate-900">
-              <span>{lang === 'ar' ? 'الإجمالي' : 'Total'}</span>
-              <span className="tabular-nums">
-                {finalTotal} {lang === 'ar' ? 'ج.م.' : 'EGP'}
-              </span>
-            </div>
-            <p className="text-[11px] text-[#0B53A8] font-medium tabular-nums">
-              {lang === 'ar'
-                ? `ستكسب +${pointsEarned} نقطة جديدة في رصيد نقاطي بعد هذا الطلب`
-                : `You will earn +${pointsEarned} new loyalty points on this order`}
-            </p>
-          </div>
 
-          <button
-            type="button"
-            onClick={handleConfirm}
-            className="w-full min-h-[48px] rounded-xl bg-[#0B53A8] hover:bg-[#073D80] text-white text-sm font-bold shadow-md shadow-[#0B53A8]/15 active:scale-[0.99] transition-all cursor-pointer"
-          >
-            {lang === 'ar'
-              ? `تأكيد الطلب · ${finalTotal} ج.م.`
-              : `Confirm Order · ${finalTotal} EGP`}
-          </button>
+              {/* Redeem Loyalty Points toggle */}
+              {points >= 10 && (
+                <button
+                  type="button"
+                  onClick={() => setUsePoints((v) => !v)}
+                  className={`w-full rounded-xl p-2.5 border flex items-center justify-between gap-2.5 text-start transition-colors cursor-pointer ${
+                    usePoints
+                      ? 'bg-[#E8F8F4] border-[#43C6AC]'
+                      : 'bg-[#F7F7F5] border-transparent hover:border-[#EEEEEA]'
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-lg bg-[#191645] text-[#43C6AC] flex items-center justify-center shrink-0">
+                      <Star className="w-3.5 h-3.5 fill-[#43C6AC]" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-[#191645]">
+                        {lang === 'ar' ? 'استخدم رصيد نقاطي للخصم' : 'Redeem My Points Balance'}
+                      </p>
+                      <p className="text-[10.5px] text-[#888888] tabular-nums">
+                        {lang === 'ar'
+                          ? `متاح ${points} نقطة = خصم ${maxPointsDiscount} ج.م.`
+                          : `${points} pts = ${maxPointsDiscount} EGP off`}
+                      </p>
+                    </div>
+                  </div>
+                  <span
+                    className={`w-5 h-5 rounded-md flex items-center justify-center border ${
+                      usePoints
+                        ? 'bg-[#43C6AC] border-[#43C6AC] text-[#191645]'
+                        : 'bg-white border-[#D5D5CE]'
+                    }`}
+                  >
+                    {usePoints && <Check className="w-3.5 h-3.5" />}
+                  </span>
+                </button>
+              )}
+
+              {/* Payment selector */}
+              <div className="grid grid-cols-2 gap-2">
+                {(
+                  [
+                    { id: 'cod', label: { ar: 'الدفع عند الاستلام', en: 'Cash on Delivery' } },
+                    { id: 'card', label: { ar: 'بطاقة بنكية / محفظة', en: 'Card / Wallet' } },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setPaymentMethod(opt.id)}
+                    className={`h-10 px-3 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                      paymentMethod === opt.id
+                        ? 'bg-[#191645] text-white'
+                        : 'bg-[#F7F7F5] text-[#191645] hover:bg-[#EEEEEA]'
+                    }`}
+                  >
+                    {opt.label[lang]}
+                  </button>
+                ))}
+              </div>
+
+              {/* Compact Order Summary */}
+              <div className="rounded-xl bg-[#F7F7F5] p-3 space-y-1.5 text-xs">
+                <div className="flex justify-between text-[#666666]">
+                  <span>{lang === 'ar' ? `المنتجات (${items.length})` : `Items (${items.length})`}</span>
+                  <span className="tabular-nums font-bold text-[#191645]">
+                    {subtotal} {lang === 'ar' ? 'ج.م.' : 'EGP'}
+                  </span>
+                </div>
+                {promoDiscount > 0 && (
+                  <div className="flex justify-between text-[#148C76]">
+                    <span>{lang === 'ar' ? `خصم (${normalizedCode})` : `Promo (${normalizedCode})`}</span>
+                    <span className="tabular-nums font-bold">-{promoDiscount}</span>
+                  </div>
+                )}
+                {pointsDiscount > 0 && (
+                  <div className="flex justify-between text-[#148C76]">
+                    <span>{lang === 'ar' ? `نقاطي (${pointsUsed})` : `Points (${pointsUsed})`}</span>
+                    <span className="tabular-nums font-bold">-{pointsDiscount}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-[#666666]">
+                  <span>{lang === 'ar' ? 'التوصيل' : 'Delivery'}</span>
+                  <span className="tabular-nums font-bold text-[#148C76]">
+                    {deliveryFee === 0 ? (lang === 'ar' ? 'مجاني' : 'Free') : `${deliveryFee} ${lang === 'ar' ? 'ج.م.' : 'EGP'}`}
+                  </span>
+                </div>
+                <div className="pt-1.5 border-t border-[#E8E8E2] flex justify-between text-sm font-bold text-[#191645]">
+                  <span>{lang === 'ar' ? 'الإجمالي النهائي' : 'Final Total'}</span>
+                  <span className="tabular-nums">
+                    {finalTotal} {lang === 'ar' ? 'ج.م.' : 'EGP'}
+                  </span>
+                </div>
+                <p className="text-[10.5px] text-[#148C76] font-bold tabular-nums">
+                  {lang === 'ar'
+                    ? `تكسب +${pointsEarned} نقطة في رصيد نقاطي`
+                    : `You earn +${pointsEarned} loyalty points`}
+                </p>
+              </div>
+
+              {/* Page 1: Exact amount on button + Second thoughts answered right below */}
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={handleConfirm}
+                  className="w-full h-11 rounded-xl bg-[#191645] hover:bg-[#26225E] text-white text-xs font-bold shadow-md shadow-[#191645]/15 active:scale-[0.99] transition-all cursor-pointer tabular-nums"
+                >
+                  {lang === 'ar'
+                    ? `تأكيد الطلب الآن · ${finalTotal} ج.م.`
+                    : `Place Order Now · ${finalTotal} EGP`}
+                </button>
+                <div className="flex items-center justify-center gap-3 text-[10px] text-[#888888]">
+                  <span className="inline-flex items-center gap-1">
+                    <ShieldCheck className="w-3 h-3 text-[#43C6AC]" />
+                    {lang === 'ar' ? 'أصلي 100%' : '100% Authentic'}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>{lang === 'ar' ? 'استرجاع مجاني 14 يوم' : '14-day returns'}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{lang === 'ar' ? 'إلغاء مجاني' : 'Easy cancel'}</span>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </BottomSheet>
@@ -420,49 +783,49 @@ export function ProductDetailSheet({ product, onClose, lang, onAdd }: ProductDet
     >
       {product && (
         <div className="space-y-4">
-          <div className="aspect-[4/3] w-full rounded-2xl bg-[#F5F7FB] overflow-hidden">
+          <div className="aspect-[4/3] w-full rounded-2xl bg-[#F7F7F5] overflow-hidden">
             <ProductVisual product={product} lang={lang} />
           </div>
 
           <div className="flex items-center justify-between">
             <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-bold text-slate-900 tabular-nums">
+              <span className="text-2xl font-bold text-[#191645] tabular-nums">
                 {product.price} {lang === 'ar' ? 'ج.م.' : 'EGP'}
               </span>
               {product.originalPrice && (
-                <span className="text-sm text-slate-400 line-through tabular-nums">
+                <span className="text-sm text-[#888888] line-through tabular-nums">
                   {product.originalPrice}
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-1.5 text-xs text-slate-600 tabular-nums">
-              <Star className="w-4 h-4 text-amber-500 fill-amber-400" />
-              <span className="font-bold text-slate-900">{product.rating}</span>
+            <div className="flex items-center gap-1.5 text-xs text-[#888888] tabular-nums">
+              <Star className="w-4 h-4 text-[#43C6AC] fill-[#43C6AC]" />
+              <span className="font-bold text-[#191645]">{product.rating}</span>
               <span>({product.reviewsCount})</span>
             </div>
           </div>
 
-          <p className="text-sm text-slate-600 leading-relaxed">{product.description[lang]}</p>
+          <p className="text-sm text-[#888888] leading-relaxed">{product.description[lang]}</p>
 
-          <div className="rounded-2xl bg-slate-50 p-4 space-y-2.5 text-xs">
+          <div className="rounded-2xl bg-[#F7F7F5] p-4 space-y-2.5 text-xs">
             <div>
-              <span className="font-bold text-slate-900">
+              <span className="font-bold text-[#191645]">
                 {lang === 'ar' ? 'المادة الفعالة: ' : 'Active Ingredient: '}
               </span>
-              <span className="text-slate-600">{product.activeIngredient[lang]}</span>
+              <span className="text-[#888888]">{product.activeIngredient[lang]}</span>
             </div>
             <div>
-              <span className="font-bold text-slate-900">
+              <span className="font-bold text-[#191645]">
                 {lang === 'ar' ? 'طريقة الاستخدام: ' : 'Usage & Dosage: '}
               </span>
-              <span className="text-slate-600">{product.dosageInfo[lang]}</span>
+              <span className="text-[#888888]">{product.dosageInfo[lang]}</span>
             </div>
-            <div className="flex items-center gap-1.5 text-[#0B53A8] font-semibold">
-              <ShieldCheck className="w-4 h-4 shrink-0" />
+            <div className="flex items-center gap-1.5 text-[#148C76] font-bold">
+              <ShieldCheck className="w-4 h-4 text-[#43C6AC] shrink-0" />
               <span>
                 {lang === 'ar'
-                  ? `منتج أصلي معتمد · تكسب +${product.pointsEarned} نقطة`
-                  : `Authentic verified stock · Earn +${product.pointsEarned} loyalty pts`}
+                  ? 'منتج أصلي معتمد · توصيل مبرد خلال 30 دقيقة'
+                  : 'Authentic verified stock · 30-min express dispatch'}
               </span>
             </div>
           </div>
@@ -473,7 +836,7 @@ export function ProductDetailSheet({ product, onClose, lang, onAdd }: ProductDet
               onAdd(product);
               onClose();
             }}
-            className="w-full min-h-[48px] rounded-xl bg-[#0B53A8] hover:bg-[#073D80] text-white text-sm font-bold active:scale-[0.99] transition-all cursor-pointer"
+            className="w-full min-h-[48px] rounded-xl bg-[#191645] hover:bg-[#26225E] text-white text-sm font-bold active:scale-[0.99] transition-all cursor-pointer"
           >
             {lang === 'ar'
               ? `إضافة إلى السلة · ${product.price} ج.م.`
@@ -485,12 +848,14 @@ export function ProductDetailSheet({ product, onClose, lang, onAdd }: ProductDet
   );
 }
 
-/* ==================== PRESCRIPTION UPLOAD SHEET ==================== */
+/* ==================== PRESCRIPTION UPLOAD SHEET (Page 11: Instant Next Steps) ==================== */
 interface PrescriptionSheetProps {
   open: boolean;
   onClose: () => void;
   lang: Language;
   onSubmitPrescription: (notes: string) => void;
+  onOpenTracking?: () => void;
+  onOpenPharmacist?: () => void;
 }
 
 export function PrescriptionSheet({
@@ -498,6 +863,8 @@ export function PrescriptionSheet({
   onClose,
   lang,
   onSubmitPrescription,
+  onOpenTracking,
+  onOpenPharmacist,
 }: PrescriptionSheetProps) {
   const [fileName, setFileName] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -540,31 +907,47 @@ export function PrescriptionSheet({
       }
     >
       {submitted ? (
-        <div className="py-6 text-center space-y-4">
-          <div className="w-16 h-16 rounded-2xl bg-[#EBF8F4] text-[#0F766E] flex items-center justify-center mx-auto">
-            <CheckCircle2 className="w-9 h-9" />
+        <div className="py-4 text-center space-y-3.5">
+          <div className="w-14 h-14 rounded-2xl bg-[#E8F8F4] text-[#43C6AC] flex items-center justify-center mx-auto">
+            <CheckCircle2 className="w-8 h-8" />
           </div>
           <div>
-            <h3 className="text-lg font-bold text-slate-900">
-              {lang === 'ar' ? 'تم استلام الروشتة بنجاح' : 'Prescription Received'}
+            <h3 className="text-base font-bold text-[#191645]">
+              {lang === 'ar' ? 'استلمنا روشتتك، يا محمد!' : 'Got your prescription, Mohamed!'}
             </h3>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 text-xs text-[#666666] leading-relaxed">
               {lang === 'ar'
-                ? 'يقوم الصيدلي بمراجعتها الآن، وتم إضافة +25 نقطة مكافأة لرصيدك.'
-                : 'A clinical pharmacist is verifying your prescription now. +25 bonus points added.'}
+                ? 'د. سارة تراجعها الآن (خلال 5 دقائق) وسنؤكد معك تفاصيل الصرف والتوصيل فوراً.'
+                : 'Dr. Sara is reviewing it now (< 5 min) and will confirm dispatch details shortly.'}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={handleResetClose}
-            className="w-full min-h-[46px] rounded-xl bg-[#0F766E] text-white text-sm font-bold cursor-pointer"
-          >
-            {lang === 'ar' ? 'حسناً' : 'Done'}
-          </button>
+
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                handleResetClose();
+                onOpenTracking?.();
+              }}
+              className="h-10 rounded-xl bg-[#191645] text-white text-xs font-bold cursor-pointer"
+            >
+              {lang === 'ar' ? 'تتبع الروشتة الآن' : 'Track Status Live'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                handleResetClose();
+                onOpenPharmacist?.();
+              }}
+              className="h-10 rounded-xl bg-[#E8F8F4] text-[#191645] text-xs font-bold cursor-pointer"
+            >
+              {lang === 'ar' ? 'تحدث مع الصيدلي' : 'Chat Pharmacist'}
+            </button>
+          </div>
         </div>
       ) : (
         <div className="space-y-4">
-          <label className="block rounded-2xl border-2 border-dashed border-[#A7DFD0] bg-[#F2FBF8] p-6 text-center cursor-pointer hover:bg-[#E8F7F2] transition-colors">
+          <label className="block rounded-2xl border-2 border-dashed border-[#43C6AC]/60 bg-[#E8F8F4]/50 p-6 text-center cursor-pointer hover:bg-[#E8F8F4] transition-colors">
             <input
               type="file"
               accept="image/*,.pdf"
@@ -579,17 +962,17 @@ export function PrescriptionSheet({
               />
             ) : (
               <div className="space-y-2">
-                <div className="w-12 h-12 rounded-2xl bg-white text-[#0F766E] flex items-center justify-center mx-auto shadow-xs">
+                <div className="w-12 h-12 rounded-2xl bg-[#191645] text-[#43C6AC] flex items-center justify-center mx-auto">
                   <Camera className="w-6 h-6" />
                 </div>
-                <p className="text-sm font-bold text-slate-900">
+                <p className="text-sm font-bold text-[#191645]">
                   {fileName
                     ? fileName
                     : lang === 'ar'
                       ? 'اضغط لتصوير أو اختيار صورة الروشتة'
                       : 'Tap to capture or upload prescription photo'}
                 </p>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-[#888888]">
                   {lang === 'ar'
                     ? 'يدعم صور JPG, PNG أو ملف PDF'
                     : 'Supports JPG, PNG, or PDF files'}
@@ -601,10 +984,12 @@ export function PrescriptionSheet({
           {!fileName && (
             <button
               type="button"
-              onClick={() => setFileName(lang === 'ar' ? 'روشتة_متابعة_ديسمبر.jpg' : 'rx_december_visit.jpg')}
-              className="w-full min-h-[40px] rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              onClick={() =>
+                setFileName(lang === 'ar' ? 'روشتة_متابعة_ديسمبر.jpg' : 'rx_december_visit.jpg')
+              }
+              className="w-full min-h-[40px] rounded-xl bg-[#F7F7F5] hover:bg-[#EEEEEA] text-xs font-bold text-[#191645] flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
-              <Upload className="w-3.5 h-3.5" />
+              <Upload className="w-3.5 h-3.5 text-[#43C6AC]" />
               <span>
                 {lang === 'ar'
                   ? 'تجربة سريعة برفع نموذج روشتة'
@@ -614,7 +999,7 @@ export function PrescriptionSheet({
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+            <label className="block text-xs font-bold text-[#191645] mb-1.5">
               {lang === 'ar' ? 'ملاحظات للصيدلي (اختياري)' : 'Notes for Pharmacist (Optional)'}
             </label>
             <textarea
@@ -626,7 +1011,7 @@ export function PrescriptionSheet({
                   ? 'مثال: أرغب في صرف البدائل المتاحة أو التواصل قبل التوصيل...'
                   : 'e.g., Call me before dispatch if an alternative brand is suggested...'
               }
-              className="w-full rounded-xl bg-slate-50 border border-slate-200 p-3 text-sm focus:outline-none focus:border-[#0B53A8]"
+              className="w-full rounded-xl bg-[#F7F7F5] p-3 text-sm text-[#191645] placeholder:text-[#888888] focus:outline-none focus:ring-2 focus:ring-[#43C6AC]"
             />
           </div>
 
@@ -634,11 +1019,11 @@ export function PrescriptionSheet({
             type="button"
             disabled={!fileName}
             onClick={handleSend}
-            className="w-full min-h-[48px] rounded-xl bg-[#0F766E] hover:bg-[#0B5D57] disabled:bg-slate-200 disabled:text-slate-400 text-white text-sm font-bold transition-colors cursor-pointer disabled:cursor-not-allowed"
+            className="w-full min-h-[48px] rounded-xl bg-[#191645] hover:bg-[#26225E] disabled:bg-[#EEEEEA] disabled:text-[#888888] text-white text-sm font-bold transition-colors cursor-pointer disabled:cursor-not-allowed"
           >
             {lang === 'ar'
-              ? 'إرسال للصيدلي (+25 نقطة مكافأة)'
-              : 'Send to Pharmacist (+25 Bonus Pts)'}
+              ? 'إرسال الروشتة للصيدلي'
+              : 'Send Prescription to Pharmacist'}
           </button>
         </div>
       )}
@@ -751,26 +1136,31 @@ export function PharmacistChatSheet({
                 <div
                   className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-xs sm:text-sm leading-relaxed ${
                     msg.sender === 'user'
-                      ? 'bg-[#0B53A8] text-white'
-                      : 'bg-slate-100 text-slate-800'
+                      ? 'bg-[#191645] text-white'
+                      : 'bg-[#F7F7F5] text-[#191645]'
                   }`}
                 >
                   {msg.text}
                 </div>
                 {recProduct && (
-                  <div className="mt-2 w-full max-w-[85%] rounded-xl border border-slate-200 bg-white p-2.5 flex items-center justify-between gap-2.5">
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-slate-900 truncate">
-                        {recProduct.name[lang]}
-                      </p>
-                      <p className="text-[11px] text-[#0B53A8] font-semibold tabular-nums">
-                        {recProduct.price} {lang === 'ar' ? 'ج.م.' : 'EGP'}
-                      </p>
+                  <div className="mt-2 w-full max-w-[90%] rounded-xl border border-[#EEEEEA] bg-white p-2 flex items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                      <div className="w-11 h-11 rounded-lg bg-[#F7F7F5] overflow-hidden shrink-0 border border-black/5">
+                        <ProductVisual product={recProduct} lang={lang} className="w-full h-full" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-[#191645] truncate">
+                          {recProduct.name[lang]}
+                        </p>
+                        <p className="text-[11px] text-[#148C76] font-bold tabular-nums">
+                          {recProduct.price} {lang === 'ar' ? 'ج.م.' : 'EGP'}
+                        </p>
+                      </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => onAddProduct(recProduct)}
-                      className="min-h-[34px] px-3 rounded-lg bg-[#0B53A8] text-white text-xs font-semibold whitespace-nowrap cursor-pointer"
+                      className="min-h-[34px] px-3 rounded-lg bg-[#191645] text-white text-xs font-bold whitespace-nowrap cursor-pointer shrink-0"
                     >
                       {lang === 'ar' ? 'أضف للسلة' : 'Add'}
                     </button>
@@ -788,7 +1178,7 @@ export function PharmacistChatSheet({
               key={prompt}
               type="button"
               onClick={() => sendMessage(prompt)}
-              className="px-3 py-1.5 rounded-xl bg-[#FDF1F3] text-[#9F1239] border border-[#F6D5DC] text-xs font-medium hover:bg-rose-100/70 transition-colors cursor-pointer"
+              className="px-3 py-1.5 rounded-xl bg-[#E8F8F4] text-[#191645] text-xs font-bold hover:bg-[#43C6AC]/25 transition-colors cursor-pointer"
             >
               {prompt}
             </button>
@@ -807,12 +1197,12 @@ export function PharmacistChatSheet({
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             placeholder={lang === 'ar' ? 'اكتب سؤالك الطبي هنا...' : 'Type your clinical question...'}
-            className="flex-1 min-h-[44px] px-4 rounded-xl bg-slate-50 border border-slate-200 text-sm focus:outline-none focus:border-[#0B53A8]"
+            className="flex-1 min-h-[44px] px-4 rounded-xl bg-[#F7F7F5] text-sm text-[#191645] placeholder:text-[#888888] focus:outline-none focus:ring-2 focus:ring-[#43C6AC]"
           />
           <button
             type="submit"
             aria-label="Send message"
-            className="w-11 h-11 rounded-xl bg-[#0B53A8] text-white flex items-center justify-center shrink-0 hover:bg-[#073D80] transition-colors cursor-pointer"
+            className="w-11 h-11 rounded-xl bg-[#191645] text-[#43C6AC] flex items-center justify-center shrink-0 hover:bg-[#26225E] transition-colors cursor-pointer"
           >
             <Send className="w-4 h-4" />
           </button>
@@ -844,16 +1234,16 @@ export function OrderTrackingSheet({ open, onClose, lang, tracking }: OrderTrack
       subtitle={tracking.branchName[lang]}
     >
       <div className="space-y-5">
-        <div className="rounded-2xl bg-[#EDF8EF] border border-[#CBEAD1] p-4 flex items-center justify-between gap-3">
+        <div className="bento-navy-card p-4 flex items-center justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold text-[#15803D]">
+            <p className="text-xs font-bold text-[#43C6AC]">
               {lang === 'ar' ? 'الوقت المتوقع للوصول' : 'Estimated Arrival'}
             </p>
-            <p className="text-2xl font-bold text-slate-900 tabular-nums mt-0.5">
+            <p className="text-2xl font-bold text-white tabular-nums mt-0.5">
               {tracking.etaMinutes} {lang === 'ar' ? 'دقيقة' : 'min'}
             </p>
           </div>
-          <div className="w-12 h-12 rounded-2xl bg-white text-[#15803D] flex items-center justify-center shadow-xs">
+          <div className="w-12 h-12 rounded-2xl bg-white/10 text-[#43C6AC] flex items-center justify-center">
             <Package className="w-6 h-6" />
           </div>
         </div>
@@ -867,17 +1257,17 @@ export function OrderTrackingSheet({ open, onClose, lang, tracking }: OrderTrack
               <li key={label} className="flex items-start gap-3">
                 <span
                   className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
-                    done ? 'bg-[#15803D] text-white' : 'bg-slate-100 text-slate-400'
+                    done ? 'bg-[#43C6AC] text-[#191645]' : 'bg-[#F7F7F5] text-[#888888]'
                   }`}
                 >
                   {done ? <Check className="w-4 h-4" /> : idx + 1}
                 </span>
                 <div className="pt-0.5">
-                  <p className={`text-sm font-bold ${done ? 'text-slate-900' : 'text-slate-400'}`}>
+                  <p className={`text-sm font-bold ${done ? 'text-[#191645]' : 'text-[#888888]'}`}>
                     {label}
                   </p>
                   {current && (
-                    <p className="text-xs text-[#15803D] mt-0.5">
+                    <p className="text-xs font-bold text-[#148C76] mt-0.5">
                       {lang === 'ar' ? 'المرحلة الحالية الآن' : 'In progress right now'}
                     </p>
                   )}
@@ -887,12 +1277,12 @@ export function OrderTrackingSheet({ open, onClose, lang, tracking }: OrderTrack
           })}
         </ol>
 
-        <div className="rounded-2xl bg-slate-50 p-4 flex items-center justify-between gap-3">
+        <div className="rounded-2xl bg-[#F7F7F5] p-4 flex items-center justify-between gap-3">
           <div className="space-y-1">
-            <p className="text-xs text-slate-500">{lang === 'ar' ? 'مندوب التوصيل' : 'Courier'}</p>
-            <p className="text-sm font-bold text-slate-900">{tracking.courierName[lang]}</p>
-            <p className="text-xs text-slate-500 inline-flex items-center gap-1">
-              <MapPin className="w-3.5 h-3.5" />
+            <p className="text-xs text-[#888888]">{lang === 'ar' ? 'مندوب التوصيل' : 'Courier'}</p>
+            <p className="text-sm font-bold text-[#191645]">{tracking.courierName[lang]}</p>
+            <p className="text-xs text-[#888888] inline-flex items-center gap-1">
+              <MapPin className="w-3.5 h-3.5 text-[#43C6AC]" />
               {tracking.itemsSummary[lang]}
             </p>
           </div>
@@ -901,7 +1291,7 @@ export function OrderTrackingSheet({ open, onClose, lang, tracking }: OrderTrack
             onClick={(e) => {
               e.preventDefault();
             }}
-            className="w-11 h-11 rounded-xl bg-white border border-slate-200 text-[#0B53A8] flex items-center justify-center shrink-0 hover:bg-[#EEF5FC] transition-colors"
+            className="w-11 h-11 rounded-xl bg-[#191645] text-[#43C6AC] flex items-center justify-center shrink-0 hover:bg-[#26225E] transition-colors"
             aria-label={lang === 'ar' ? 'اتصال بالمندوب' : 'Call courier'}
           >
             <Phone className="w-4 h-4" />
@@ -919,7 +1309,41 @@ interface RemindersSheetProps {
   lang: Language;
   reminders: MedicationReminder[];
   onToggle: (id: string) => void;
-  onAddReminder: (name: string, time: string, dosage: string) => void;
+  onDelete: (id: string) => void;
+  onAddReminder: (payload: {
+    name: string;
+    time: string;
+    pillsPerDose: number;
+    totalDays: number;
+    mealRelation: MealRelation;
+    image?: string;
+  }) => void;
+}
+
+function compressImageToDataUrl(file: File, onDone: (dataUrl: string) => void) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    const rawUrl = typeof reader.result === 'string' ? reader.result : '';
+    if (!rawUrl) return;
+    const img = new Image();
+    img.onload = () => {
+      const maxDim = 280;
+      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        onDone(rawUrl);
+        return;
+      }
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      onDone(canvas.toDataURL('image/jpeg', 0.8));
+    };
+    img.onerror = () => onDone(rawUrl);
+    img.src = rawUrl;
+  };
+  reader.readAsDataURL(file);
 }
 
 export function RemindersSheet({
@@ -928,107 +1352,332 @@ export function RemindersSheet({
   lang,
   reminders,
   onToggle,
+  onDelete,
   onAddReminder,
 }: RemindersSheetProps) {
   const [name, setName] = useState('');
-  const [time, setTime] = useState('09:00 م');
-  const [dosage, setDosage] = useState('');
+  const [time, setTime] = useState(lang === 'ar' ? '09:00 ص' : '09:00 AM');
+  const [pillsPerDose, setPillsPerDose] = useState(1);
+  const [totalDays, setTotalDays] = useState(7);
+  const [mealRelation, setMealRelation] = useState<MealRelation>('after_meal');
+  const [image, setImage] = useState<string | undefined>(undefined);
+
+  const quickTimes =
+    lang === 'ar'
+      ? ['08:00 ص', '02:00 م', '08:00 م', '10:30 م']
+      : ['08:00 AM', '02:00 PM', '08:00 PM', '10:30 PM'];
+
+  const quickMeds =
+    lang === 'ar'
+      ? [
+          { label: 'بنادول', img: '/src/assets/images/product_pain_relief_1797258786129.jpg' },
+          { label: 'فيتامين سي', img: '/src/assets/images/product_vitamin_c_1797258783229.jpg' },
+          { label: 'أوميجا 3', img: '/src/assets/images/hero_winter_care_1797258779612.jpg' },
+          { label: 'مضاد حيوي', img: '/src/assets/images/product_pain_relief_1797258786129.jpg' },
+        ]
+      : [
+          { label: 'Panadol', img: '/src/assets/images/product_pain_relief_1797258786129.jpg' },
+          { label: 'Vitamin C', img: '/src/assets/images/product_vitamin_c_1797258783229.jpg' },
+          { label: 'Omega-3', img: '/src/assets/images/hero_winter_care_1797258779612.jpg' },
+          { label: 'Antibiotic', img: '/src/assets/images/product_pain_relief_1797258786129.jpg' },
+        ];
+
+  const quickDays = [3, 5, 7, 10, 14, 30];
+
+  const mealOptions: MealRelation[] = ['before_meal', 'after_meal', 'with_meal', 'anytime'];
+
+  const handlePhotoChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !file.type.startsWith('image/')) return;
+    compressImageToDataUrl(file, (url) => setImage(url));
+  };
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
-    onAddReminder(
-      name.trim(),
-      time.trim() || '09:00 م',
-      dosage.trim() || (lang === 'ar' ? 'قرص واحد' : '1 tablet')
-    );
+    onAddReminder({
+      name: name.trim(),
+      time: time.trim() || (lang === 'ar' ? '09:00 ص' : '09:00 AM'),
+      pillsPerDose,
+      totalDays,
+      mealRelation,
+      image,
+    });
     setName('');
-    setDosage('');
+    setPillsPerDose(1);
+    setTotalDays(7);
+    setMealRelation('after_meal');
+    setImage(undefined);
   };
 
   return (
     <BottomSheet
       open={open}
       onClose={onClose}
-      title={lang === 'ar' ? 'منبه الأدوية اليومي' : 'Daily Medication Reminders'}
+      title={lang === 'ar' ? 'منبه الأدوية الذكي' : 'Smart Medicine Reminder'}
       subtitle={
         lang === 'ar'
-          ? 'انتظامك على الجرعات يمنحك نقاط مكافأة أسبوعية'
-          : 'Stay on schedule and earn weekly loyalty streak points'
+          ? 'صوّر علبة الدواء وحدد عدد الحبوب والأيام وتوقيت الأكل'
+          : 'Add medicine photo, pills count, course days & meal timing'
       }
     >
       <div className="space-y-5">
-        <ul className="space-y-2.5">
-          {reminders.map((rem) => (
-            <li
-              key={rem.id}
-              className={`rounded-2xl border p-3.5 flex items-center justify-between gap-3 transition-colors ${
-                rem.taken ? 'bg-[#F3EFFD] border-[#DDD2FA]' : 'bg-white border-slate-200'
-              }`}
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 text-[#6D28D9] flex items-center justify-center shrink-0">
-                  <Clock className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <p className={`text-sm font-bold truncate ${rem.taken ? 'line-through text-slate-500' : 'text-slate-900'}`}>
-                    {rem.medicineName[lang]}
-                  </p>
-                  <p className="text-xs text-slate-500 tabular-nums">
-                    {rem.time[lang]} · {rem.dosage[lang]}
-                  </p>
+        <form onSubmit={handleAdd} className="rounded-3xl bg-[#F7F7F5] p-4 space-y-4">
+          <div className="flex items-center justify-between">
+            <p className="text-sm font-bold text-[#191645]">
+              {lang === 'ar' ? 'إضافة دواء جديد' : 'Add New Medicine'}
+            </p>
+            <span className="text-[11px] font-bold text-[#148C76]">
+              {lang === 'ar' ? 'سهل وسريع' : 'Quick Setup'}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <label className="relative w-18 h-18 rounded-2xl border-2 border-dashed border-[#43C6AC] bg-white hover:bg-[#E8F8F4] flex flex-col items-center justify-center gap-1 overflow-hidden shrink-0 cursor-pointer transition-colors">
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={handlePhotoChange}
+                className="sr-only"
+              />
+              {image ? (
+                <img
+                  src={image}
+                  alt={name || 'Medicine preview'}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <>
+                  <Camera className="w-5 h-5 text-[#43C6AC]" />
+                  <span className="text-[10px] font-bold text-[#191645]">
+                    {lang === 'ar' ? 'صورة' : 'Photo'}
+                  </span>
+                </>
+              )}
+            </label>
+
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <p className="text-xs font-bold text-[#191645]">
+                {lang === 'ar' ? 'صورة علبة الدواء' : 'Medicine Box Photo'}
+              </p>
+              <p className="text-[11px] text-[#888888] leading-snug">
+                {lang === 'ar'
+                  ? 'اضغط لتصوير الدواء أو اختيار صورة لتتعرف عليه فوراً'
+                  : 'Tap to snap or upload your medicine so you recognize it fast'}
+              </p>
+              {image && (
+                <button
+                  type="button"
+                  onClick={() => setImage(undefined)}
+                  className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
+                >
+                  {lang === 'ar' ? 'إزالة الصورة' : 'Remove photo'}
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <label className="block text-xs font-bold text-[#191645]">
+              {lang === 'ar' ? 'اسم الدواء' : 'Medicine Name'}
+            </label>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder={lang === 'ar' ? 'اكتب اسم الدواء (مثال: أوجمنتين)' : 'Enter medicine name (e.g. Augmentin)'}
+              className="w-full min-h-[44px] px-3.5 rounded-xl bg-white text-sm text-[#191645] focus:outline-none focus:ring-2 focus:ring-[#43C6AC]"
+            />
+            <div className="flex flex-wrap gap-1.5">
+              {quickMeds.map((med) => (
+                <button
+                  key={med.label}
+                  type="button"
+                  onClick={() => {
+                    setName(med.label);
+                    if (!image) setImage(med.img);
+                  }}
+                  className={`min-h-[32px] px-2.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                    name === med.label
+                      ? 'bg-[#191645] text-white'
+                      : 'bg-white text-[#191645]'
+                  }`}
+                >
+                  {med.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-white p-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-bold text-[#191645]">
+                  {lang === 'ar' ? 'كم حبة في الجرعة؟' : 'How many pills per dose?'}
+                </p>
+                <div className="mt-1.5 flex items-center gap-2">
+                  <PillIconsVisual count={pillsPerDose} />
+                  <span className="text-xs font-bold text-[#191645] tabular-nums">
+                    {pillsPerDose}{' '}
+                    {lang === 'ar'
+                      ? pillsPerDose === 1
+                        ? 'حبة'
+                        : 'حبات'
+                      : pillsPerDose === 1
+                        ? 'Pill'
+                        : 'Pills'}
+                  </span>
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => onToggle(rem.id)}
-                className={`min-h-[38px] px-3 rounded-xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                  rem.taken
-                    ? 'bg-[#6D28D9] text-white'
-                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                }`}
-              >
-                {rem.taken ? (lang === 'ar' ? 'تمت' : 'Taken') : lang === 'ar' ? 'تأكيد' : 'Mark'}
-              </button>
-            </li>
-          ))}
-        </ul>
-
-        <form onSubmit={handleAdd} className="rounded-2xl bg-slate-50 p-4 space-y-3">
-          <p className="text-xs font-bold text-slate-900">
-            {lang === 'ar' ? 'إضافة تذكير دواء جديد' : 'Add New Reminder'}
-          </p>
-          <input
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder={lang === 'ar' ? 'اسم الدواء (مثال: فيتامين د 5000)' : 'Medicine name (e.g. Vitamin D3)'}
-            className="w-full min-h-[42px] px-3.5 rounded-xl bg-white border border-slate-200 text-sm focus:outline-none focus:border-[#0B53A8]"
-          />
-          <div className="grid grid-cols-2 gap-2">
-            <input
-              type="text"
-              value={time}
-              onChange={(e) => setTime(e.target.value)}
-              placeholder={lang === 'ar' ? 'الوقت (09:00 م)' : 'Time (09:00 PM)'}
-              className="min-h-[42px] px-3.5 rounded-xl bg-white border border-slate-200 text-sm focus:outline-none focus:border-[#0B53A8]"
-            />
-            <input
-              type="text"
-              value={dosage}
-              onChange={(e) => setDosage(e.target.value)}
-              placeholder={lang === 'ar' ? 'الجرعة (قرص واحد)' : 'Dosage (1 capsule)'}
-              className="min-h-[42px] px-3.5 rounded-xl bg-white border border-slate-200 text-sm focus:outline-none focus:border-[#0B53A8]"
-            />
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setPillsPerDose((p) => Math.max(1, p - 1))}
+                  aria-label={lang === 'ar' ? 'تقليل الحبوب' : 'Decrease pills'}
+                  className="w-10 h-10 rounded-xl bg-[#F7F7F5] text-[#191645] flex items-center justify-center cursor-pointer"
+                >
+                  <Minus className="w-4 h-4" />
+                </button>
+                <span className="w-6 text-center text-base font-bold text-[#191645] tabular-nums">
+                  {pillsPerDose}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPillsPerDose((p) => Math.min(4, p + 1))}
+                  aria-label={lang === 'ar' ? 'زيادة الحبوب' : 'Increase pills'}
+                  className="w-10 h-10 rounded-xl bg-[#191645] text-[#43C6AC] flex items-center justify-center cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
           </div>
+
+          <div className="space-y-2">
+            <p className="text-xs font-bold text-[#191645]">
+              {lang === 'ar' ? 'توقيت الأكل (قبل أم بعد الطعام؟)' : 'Before or after eating?'}
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {mealOptions.map((opt) => {
+                const meta = getMealMeta(opt, lang);
+                const selected = mealRelation === opt;
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => setMealRelation(opt)}
+                    className={`min-h-[54px] rounded-2xl p-2.5 text-start transition-all cursor-pointer ${
+                      selected
+                        ? 'bg-[#E8F8F4] ring-2 ring-[#43C6AC]'
+                        : 'bg-white'
+                    }`}
+                  >
+                    <p className="text-xs font-bold text-[#191645]">{meta.label}</p>
+                    <p className="text-[10px] text-[#888888] mt-0.5 leading-snug">{meta.hint}</p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-white p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold text-[#191645]">
+                {lang === 'ar' ? 'مدة العلاج (كم يوم؟)' : 'For how many days?'}
+              </p>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setTotalDays((d) => Math.max(1, d - 1))}
+                  aria-label="Decrease days"
+                  className="w-8 h-8 rounded-lg bg-[#F7F7F5] flex items-center justify-center text-[#191645] cursor-pointer"
+                >
+                  <Minus className="w-3.5 h-3.5" />
+                </button>
+                <span className="min-w-[54px] text-center text-xs font-bold text-[#191645] tabular-nums">
+                  {totalDays} {lang === 'ar' ? 'يوم' : 'days'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setTotalDays((d) => Math.min(90, d + 1))}
+                  aria-label="Increase days"
+                  className="w-8 h-8 rounded-lg bg-[#F7F7F5] flex items-center justify-center text-[#191645] cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-6 gap-1.5">
+              {quickDays.map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => setTotalDays(d)}
+                  className={`min-h-[36px] rounded-xl text-xs font-bold tabular-nums transition-colors cursor-pointer ${
+                    totalDays === d
+                      ? 'bg-[#191645] text-white'
+                      : 'bg-[#F7F7F5] text-[#191645]'
+                  }`}
+                >
+                  {d}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <p className="text-xs font-bold text-[#191645]">
+              {lang === 'ar' ? 'وقت التذكير' : 'Reminder Time'}
+            </p>
+            <div className="grid grid-cols-4 gap-1.5">
+              {quickTimes.map((slot) => (
+                <button
+                  key={slot}
+                  type="button"
+                  onClick={() => setTime(slot)}
+                  className={`min-h-[38px] rounded-xl text-[11px] font-bold tabular-nums transition-colors cursor-pointer ${
+                    time === slot
+                      ? 'bg-[#191645] text-white'
+                      : 'bg-white text-[#191645]'
+                  }`}
+                >
+                  {slot}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <button
             type="submit"
-            className="w-full min-h-[44px] rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs sm:text-sm font-bold transition-colors cursor-pointer"
+            disabled={!name.trim()}
+            className="w-full min-h-[46px] rounded-xl bg-[#191645] hover:bg-[#26225E] disabled:bg-[#EEEEEA] disabled:text-[#888888] text-white text-sm font-bold transition-colors cursor-pointer disabled:cursor-not-allowed"
           >
-            {lang === 'ar' ? 'حفظ التذكير' : 'Save Reminder'}
+            {lang === 'ar' ? 'حفظ منبه الدواء' : 'Save Medicine Reminder'}
           </button>
         </form>
+
+        {reminders.length > 0 && (
+          <div className="space-y-3">
+            <p className="text-xs font-bold text-[#191645]">
+              {lang === 'ar'
+                ? `أدويتك المجدولة (${reminders.length})`
+                : `Your Scheduled Medicines (${reminders.length})`}
+            </p>
+            {reminders.map((rem) => (
+              <VisualReminderCard
+                key={rem.id}
+                reminder={rem}
+                lang={lang}
+                onToggle={onToggle}
+                onDelete={onDelete}
+              />
+            ))}
+          </div>
+        )}
       </div>
     </BottomSheet>
   );
@@ -1064,7 +1713,7 @@ export function ArticleReaderSheet({
       {article && (
         <div className="space-y-4">
           {article.image && (
-            <div className="aspect-[16/10] w-full rounded-2xl overflow-hidden bg-slate-100">
+            <div className="aspect-[16/10] w-full rounded-2xl overflow-hidden bg-[#F7F7F5]">
               <img
                 src={article.image}
                 alt={article.title[lang]}
@@ -1075,38 +1724,38 @@ export function ArticleReaderSheet({
           )}
 
           <div>
-            <h3 className="text-lg sm:text-xl font-bold text-slate-900 leading-snug">
+            <h3 className="text-lg sm:text-xl font-bold text-[#191645] leading-snug">
               {article.title[lang]}
             </h3>
-            <p className="mt-1 text-xs font-medium text-slate-500">{article.author[lang]}</p>
+            <p className="mt-1 text-xs font-semibold text-[#148C76]">{article.author[lang]}</p>
           </div>
 
-          <div className="space-y-3 text-sm text-slate-700 leading-relaxed">
+          <div className="space-y-3 text-sm text-[#191645]/80 leading-relaxed">
             {article.content.map((para, idx) => (
               <p key={idx}>{para[lang]}</p>
             ))}
           </div>
 
           {related.length > 0 && (
-            <div className="pt-4 border-t border-slate-100 space-y-2.5">
-              <p className="text-xs font-bold text-slate-900">
+            <div className="pt-4 border-t border-[#F0F0EC] space-y-2.5">
+              <p className="text-xs font-bold text-[#191645]">
                 {lang === 'ar' ? 'منتجات موصى بها في المقال' : 'Recommended in this article'}
               </p>
               {related.map((prod) => (
                 <div
                   key={prod.id}
-                  className="rounded-2xl border border-slate-200 p-3 flex items-center justify-between gap-3"
+                  className="rounded-2xl bg-[#F7F7F5] p-3 flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
-                    <p className="text-sm font-bold text-slate-900 truncate">{prod.name[lang]}</p>
-                    <p className="text-xs text-[#0B53A8] font-semibold tabular-nums">
+                    <p className="text-sm font-bold text-[#191645] truncate">{prod.name[lang]}</p>
+                    <p className="text-xs text-[#148C76] font-bold tabular-nums">
                       {prod.price} {lang === 'ar' ? 'ج.م.' : 'EGP'}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => onAddProduct(prod)}
-                    className="min-h-[38px] px-3.5 rounded-xl bg-[#0B53A8] text-white text-xs font-semibold hover:bg-[#073D80] transition-colors cursor-pointer whitespace-nowrap"
+                    className="min-h-[38px] px-3.5 rounded-xl bg-[#191645] text-white text-xs font-bold hover:bg-[#26225E] transition-colors cursor-pointer whitespace-nowrap"
                   >
                     {lang === 'ar' ? 'أضف للسلة' : 'Add to Cart'}
                   </button>
@@ -1140,8 +1789,8 @@ export function HowPointsWorkSheet({ open, onClose, lang }: HowPointsSheetProps)
             desc: 'تقدر تستخدم نقاطك مباشرة داخل سلة التطبيق أو تقول للفرع وانت بتدفع.',
           },
           {
-            title: 'مكافآت إضافية للالتزام',
-            desc: 'احصل على +25 نقطة عند رفع الروشتة الرقمية و+20 نقطة أسبوعياً مع منبه الأدوية.',
+            title: 'مكافآت وكوبونات فورية',
+            desc: 'استبدل نقاطك مباشرة داخل صفحة برنامج الولاء «نقاطي» بخصومات وكوبونات جاهزة.',
           },
         ]
       : [
@@ -1154,8 +1803,8 @@ export function HowPointsWorkSheet({ open, onClose, lang }: HowPointsSheetProps)
             desc: 'Redeem points directly in your cart checkout or mention your number at the counter.',
           },
           {
-            title: 'Health Habit Bonuses',
-            desc: 'Earn +25 points for digital prescription uploads and +20 points for weekly reminder streaks.',
+            title: 'Instant Loyalty Rewards',
+            desc: 'Redeem your balance anytime inside the Loyalty Program for instant vouchers and discounts.',
           },
         ];
 
@@ -1168,19 +1817,19 @@ export function HowPointsWorkSheet({ open, onClose, lang }: HowPointsSheetProps)
     >
       <div className="space-y-3">
         {rules.map((r, i) => (
-          <div key={r.title} className="rounded-2xl bg-slate-50 p-4 flex items-start gap-3">
-            <span className="w-8 h-8 rounded-xl bg-[#0B53A8] text-white text-xs font-bold flex items-center justify-center shrink-0 tabular-nums">
+          <div key={r.title} className="rounded-2xl bg-[#F7F7F5] p-4 flex items-start gap-3">
+            <span className="w-8 h-8 rounded-xl bg-[#191645] text-[#43C6AC] text-xs font-bold flex items-center justify-center shrink-0 tabular-nums">
               0{i + 1}
             </span>
             <div>
-              <p className="text-sm font-bold text-slate-900">{r.title}</p>
-              <p className="mt-1 text-xs text-slate-600 leading-relaxed">{r.desc}</p>
+              <p className="text-sm font-bold text-[#191645]">{r.title}</p>
+              <p className="mt-1 text-xs text-[#888888] leading-relaxed">{r.desc}</p>
             </div>
           </div>
         ))}
 
-        <div className="rounded-2xl bg-[#EEF5FC] p-4 flex items-center gap-3 text-xs text-[#0B53A8] font-medium">
-          <FileText className="w-5 h-5 shrink-0" />
+        <div className="rounded-2xl bg-[#E8F8F4] p-4 flex items-center gap-3 text-xs text-[#191645] font-bold">
+          <FileText className="w-5 h-5 text-[#43C6AC] shrink-0" />
           <span>
             {lang === 'ar'
               ? 'صلاحية النقاط ممتدة لمدة 12 شهراً من تاريخ آخر عملية شراء.'

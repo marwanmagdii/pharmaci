@@ -1,6 +1,6 @@
 export type Language = 'ar' | 'en';
 
-export type NavTab = 'home' | 'categories' | 'loyalty' | 'blog' | 'account';
+export type NavTab = 'home' | 'categories' | 'reminders' | 'loyalty' | 'blog' | 'account';
 
 export type CategoryId =
   | 'all'
@@ -15,6 +15,27 @@ export interface LocalizedText {
   en: string;
 }
 
+export interface ProductPackOption {
+  id: string;
+  label: LocalizedText;
+  price: number;
+  originalPrice?: number;
+  inStock: boolean;
+}
+
+export interface ProductOutcome {
+  icon: 'zap' | 'shield' | 'clock' | 'heart' | 'sun' | 'droplet';
+  title: LocalizedText;
+  sub: LocalizedText;
+}
+
+export interface ProductGalleryItem {
+  id: string;
+  label: LocalizedText;
+  image?: string;
+  caption?: LocalizedText;
+}
+
 export interface Product {
   id: string;
   name: LocalizedText;
@@ -26,6 +47,7 @@ export interface Product {
   rating: number;
   reviewsCount: number;
   inStock: boolean;
+  restockEta?: LocalizedText;
   isBestSeller?: boolean;
   isOffer?: boolean;
   dosageInfo: LocalizedText;
@@ -34,11 +56,16 @@ export interface Product {
   image?: string;
   illustrationKey?: 'baby' | 'device' | 'omega' | 'cleanser';
   pointsEarned: number;
+  packOptions?: ProductPackOption[];
+  outcomes?: ProductOutcome[];
+  buyerConsensus?: LocalizedText;
+  gallery?: ProductGalleryItem[];
 }
 
 export interface CartItem {
   product: Product;
   quantity: number;
+  selectedPackLabel?: LocalizedText;
 }
 
 export interface OfferSlide {
@@ -55,11 +82,24 @@ export interface OfferSlide {
   visualType: 'image' | 'bogo' | 'express';
 }
 
+export type MealRelation = 'before_meal' | 'after_meal' | 'with_meal' | 'anytime';
+
 export interface MedicationReminder {
   id: string;
   medicineName: LocalizedText;
   dosage: LocalizedText;
   time: LocalizedText;
+  hour: number;
+  minute: number;
+  period: 'AM' | 'PM';
+  repeatDays: number[]; // 0 = Sun ... 6 = Sat
+  enabled: boolean;
+  pillsPerDose: number;
+  totalDays: number;
+  completedDays: number;
+  mealRelation: MealRelation;
+  image?: string;
+  productId?: string;
   taken: boolean;
 }
 

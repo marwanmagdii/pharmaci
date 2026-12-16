@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { useEffect, useRef, useState } from 'react';
+import { motion } from 'motion/react';
 import {
   Camera,
   Check,
@@ -10,7 +10,6 @@ import {
   Gift,
   MessageCircle,
   Package,
-  ShoppingBag,
   Star,
   Tag,
 } from 'lucide-react';
@@ -21,7 +20,9 @@ import type {
   OfferSlide,
   OrderTrackingInfo,
 } from '../types/pharmacy';
+import { getMealMeta } from './MedicationReminderWidgets';
 
+/* ==================== FULL-BLEED PEEK HERO BANNER CAROUSEL (Amazon-Scale Compact Height) ==================== */
 interface HeroOfferSliderProps {
   slides: OfferSlide[];
   lang: Language;
@@ -31,137 +32,187 @@ interface HeroOfferSliderProps {
 export function HeroOfferSlider({ slides, lang, onAction }: HeroOfferSliderProps) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const slideRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const isRtl = lang === 'ar';
+
+  const scrollToSlide = (targetIdx: number) => {
+    const el = slideRefs.current[targetIdx];
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' });
+    }
+    setIndex(targetIdx);
+  };
 
   useEffect(() => {
-    if (paused) return;
+    if (paused || slides.length <= 1) return;
     const timer = window.setInterval(() => {
-      setIndex((prev) => (prev + 1) % slides.length);
+      setIndex((prev) => {
+        const next = (prev + 1) % slides.length;
+        const el = slideRefs.current[next];
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' });
+        }
+        return next;
+      });
     }, 5200);
     return () => window.clearInterval(timer);
   }, [paused, slides.length]);
 
-  const current = slides[index];
-  const isRtl = lang === 'ar';
+  const handleScroll = () => {
+    const track = trackRef.current;
+    if (!track || slideRefs.current.length === 0) return;
+    const trackRect = track.getBoundingClientRect();
+    let closestIdx = 0;
+    let closestDist = Infinity;
 
-  const handleNext = () => setIndex((prev) => (prev + 1) % slides.length);
-  const handlePrev = () => setIndex((prev) => (prev - 1 + slides.length) % slides.length);
+    slideRefs.current.forEach((el, idx) => {
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const dist = isRtl
+        ? Math.abs(rect.right - trackRect.right)
+        : Math.abs(rect.left - trackRect.left);
+      if (dist < closestDist) {
+        closestDist = dist;
+        closestIdx = idx;
+      }
+    });
+
+    if (closestIdx !== index) {
+      setIndex(closestIdx);
+    }
+  };
 
   return (
     <section
-      className="relative overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_8px_30px_rgba(15,23,42,0.04)]"
+      className="-mx-3"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
+      onTouchStart={() => setPaused(true)}
+      onTouchEnd={() => setPaused(false)}
       aria-label={lang === 'ar' ? 'العروض المميزة' : 'Featured Offers'}
     >
-      <div className="relative min-h-[192px]">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={current.id}
-            initial={{ opacity: 0, x: isRtl ? -18 : 18 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: isRtl ? 18 : -18 }}
-            transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
-            className={`grid grid-cols-12 items-stretch min-h-[192px] ${current.accentBg}`}
+      {/* Full-Bleed Horizontal Peek Carousel (132px compact height) */}
+      <div
+        ref={trackRef}
+        onScroll={handleScroll}
+        className="flex gap-2 overflow-x-auto snap-x snap-mandatory no-scrollbar px-3 scroll-px-3"
+      >
+        {slides.map((slide, idx) => (
+          <button
+            key={slide.id}
+            ref={(el) => {
+              slideRefs.current[idx] = el;
+            }}
+            type="button"
+            onClick={() => onAction(slide)}
+            className="relative w-[90%] shrink-0 snap-start h-[132px] rounded-2xl overflow-hidden bg-[#191645] text-start active:scale-[0.99] transition-transform cursor-pointer shadow-[0_6px_16px_rgba(25,22,69,0.14)]"
           >
-            {/* Copy column */}
-            <div className="col-span-7 p-4 flex flex-col justify-between z-10">
-              <div>
-                <p className={`text-[11px] font-semibold ${current.accentText} mb-1`}>
-                  {current.kicker[lang]}
-                </p>
-                <h2 className="text-lg font-bold text-slate-900 leading-snug text-balance">
-                  {current.title[lang]}
-                </h2>
-                <p className="mt-1 text-xs text-slate-600 leading-relaxed">
-                  {current.subtitle[lang]}
-                </p>
-              </div>
-
-              <div className="mt-3.5 flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => onAction(current)}
-                  className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-xl bg-white text-slate-900 border border-slate-200/90 shadow-xs text-xs font-semibold hover:bg-slate-50 active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <ShoppingBag className="w-3.5 h-3.5 text-[#0B53A8]" />
-                  <span>{current.cta[lang]}</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Media column with subtle autonomous Bento float */}
-            <div className="col-span-5 sm:col-span-5 relative overflow-hidden">
-              {current.image && (
-                <motion.img
-                  src={current.image}
-                  alt={current.title[lang]}
-                  referrerPolicy="no-referrer"
-                  initial={{ scale: 1.06 }}
-                  animate={{ scale: 1.0 }}
-                  transition={{ duration: 4.8, ease: 'easeOut' }}
-                  className="w-full h-full object-cover"
-                />
-              )}
-              <div
-                className={`absolute inset-0 pointer-events-none ${
-                  isRtl
-                    ? 'bg-gradient-to-l from-white/75 via-white/10 to-transparent'
-                    : 'bg-gradient-to-r from-white/75 via-white/10 to-transparent'
-                }`}
+            {/* Full-Bleed Background Image */}
+            {slide.image && (
+              <img
+                src={slide.image}
+                alt={slide.title[lang]}
+                referrerPolicy="no-referrer"
+                className="absolute inset-0 w-full h-full object-cover"
               />
+            )}
+
+            {/* Uniform Neutral Grey Overlay Across Entire Card for Crisp Readability */}
+            <div className="absolute inset-0 bg-neutral-900/45" />
+
+            {/* Clean Text Anchored at Bottom-Start */}
+            <div className="relative z-10 h-full p-3.5 flex flex-col justify-end items-start max-w-[90%]">
+              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#43C6AC] text-[#191645] text-[9.5px] font-bold leading-snug">
+                {slide.kicker[lang]}
+              </span>
+
+              <h2 className="mt-1 text-sm font-bold text-white leading-snug line-clamp-2">
+                {slide.title[lang]}
+              </h2>
+
+              <p className="mt-0.5 text-[10.5px] text-white/90 leading-snug line-clamp-1">
+                {slide.subtitle[lang]}
+              </p>
             </div>
-          </motion.div>
-        </AnimatePresence>
+          </button>
+        ))}
       </div>
 
-      {/* Controls & Progress Dots */}
-      <div className="flex items-center justify-between px-5 py-2.5 bg-white/95 border-t border-slate-100">
-        <div className="flex items-center gap-1.5" role="tablist" aria-label="Slide pagination">
-          {slides.map((slide, idx) => {
-            const active = idx === index;
-            return (
-              <button
-                key={slide.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                aria-label={slide.title[lang]}
-                onClick={() => setIndex(idx)}
-                className="p-1.5 cursor-pointer flex items-center justify-center"
-              >
-                <span
-                  className={`block h-1.5 rounded-full transition-all duration-300 ${
-                    active ? 'w-6 bg-[#0B53A8]' : 'w-1.5 bg-slate-300 hover:bg-slate-400'
-                  }`}
-                />
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={handlePrev}
-            aria-label={lang === 'ar' ? 'العرض السابق' : 'Previous offer'}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
-          >
-            {isRtl ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
-          </button>
-          <button
-            type="button"
-            onClick={handleNext}
-            aria-label={lang === 'ar' ? 'العرض التالي' : 'Next offer'}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
-          >
-            {isRtl ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-          </button>
-        </div>
+      {/* Minimal Centered Pagination Dots Below Banner */}
+      <div
+        className="mt-2 flex items-center justify-center gap-1.5"
+        role="tablist"
+        aria-label="Slide pagination"
+      >
+        {slides.map((slide, idx) => {
+          const active = idx === index;
+          return (
+            <button
+              key={slide.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              aria-label={slide.title[lang]}
+              onClick={() => scrollToSlide(idx)}
+              className="py-0.5 cursor-pointer flex items-center justify-center"
+            >
+              <span
+                className={`block h-1.5 rounded-full transition-all duration-300 ${
+                  active ? 'w-4 bg-[#191645]' : 'w-1.5 bg-[#D5D5CE]'
+                }`}
+              />
+            </button>
+          );
+        })}
       </div>
     </section>
   );
 }
 
+/* ==================== COMPACT 30% DEEP NAVY PRESCRIPTION ("الروشتة") CARD ON HOME ==================== */
+interface PrescriptionHomeCardProps {
+  lang: Language;
+  onOpenPrescription: () => void;
+}
+
+export function PrescriptionHomeCard({ lang, onOpenPrescription }: PrescriptionHomeCardProps) {
+  return (
+    <section
+      className="bento-navy-card p-3.5"
+      aria-label={lang === 'ar' ? 'ارفع الروشتة الطبية' : 'Upload Prescription'}
+    >
+      <div className="flex items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-white/10 text-[#43C6AC] flex items-center justify-center shrink-0">
+            <FilePlus2 className="w-4.5 h-4.5" />
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-[13px] font-bold text-white leading-tight truncate">
+              {lang === 'ar' ? 'ارفع الروشتة الطبية الآن' : 'Upload Your Prescription'}
+            </h2>
+            <p className="mt-0.5 text-[10.5px] text-white/75 truncate">
+              {lang === 'ar'
+                ? 'مراجعة صيدلي فورية · توصيل خلال 30 دقيقة'
+                : 'Instant pharmacist review · 30m delivery'}
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={onOpenPrescription}
+          className="h-8 px-3 rounded-lg bg-[#43C6AC] hover:bg-[#38B59C] text-[#191645] text-[11px] font-bold inline-flex items-center gap-1.5 active:scale-95 transition-all whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <Camera className="w-3.5 h-3.5 shrink-0" />
+          <span>{lang === 'ar' ? 'تصوير' : 'Scan'}</span>
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/* ==================== 30% DEEP NAVY LOYALTY BENTO CARD ==================== */
 interface LoyaltyBentoCardProps {
   points: number;
   lang: Language;
@@ -182,116 +233,95 @@ export function LoyaltyBentoCard({
   const progressPct = Math.min(100, Math.round((points / nextMilestone) * 100));
 
   return (
-    <motion.section
-      whileTap={{ scale: 0.995 }}
-      className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0B53A8] via-[#0B4A99] to-[#083A7A] text-white p-5 shadow-[0_14px_34px_rgba(11,83,168,0.22)] flex flex-col justify-between"
+    <section
+      className="bento-navy-card p-4"
       aria-label={lang === 'ar' ? 'بطاقة نقاطي' : 'Loyalty Points Card'}
     >
-      {/* Subtle autonomous Bento light-sweep sheen (compositor transform only) */}
-      <motion.div
-        aria-hidden="true"
-        animate={{ x: isRtl ? ['120%', '-120%'] : ['-120%', '120%'] }}
-        transition={{ duration: 6.5, repeat: Infinity, repeatDelay: 3.5, ease: 'easeInOut' }}
-        className="pointer-events-none absolute inset-y-0 w-1/2 bg-gradient-to-r from-transparent via-white/[0.08] to-transparent skew-x-[-20deg]"
-      />
-
-      {/* Top Row: Star Emblem & Title */}
-      <div className="relative flex items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2.5">
-            <motion.div
-              animate={{ rotate: [0, 8, -5, 0] }}
-              transition={{ duration: 5, repeat: Infinity, repeatDelay: 2, ease: 'easeInOut' }}
-              className="w-9 h-9 rounded-full bg-white flex items-center justify-center shadow-sm shrink-0"
-            >
-              <Star className="w-4.5 h-4.5 text-[#0B53A8] fill-[#0B53A8]" />
-            </motion.div>
-            <span className="text-base font-semibold text-white/95">
+          <div className="flex items-center gap-1.5">
+            <div className="w-6 h-6 rounded-lg bg-white/10 text-[#43C6AC] flex items-center justify-center">
+              <Star className="w-3.5 h-3.5 fill-[#43C6AC]" />
+            </div>
+            <span className="text-xs font-bold text-white">
               {lang === 'ar' ? 'نقاطي' : 'My Points'}
             </span>
           </div>
 
-          <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-3xl font-bold tracking-tight tabular-nums">
+          <div className="mt-2.5 flex items-baseline gap-1.5">
+            <span className="text-2xl font-bold leading-none tabular-nums text-white">
               {points}
             </span>
-            <span className="text-xl font-bold text-white/95">
+            <span className="text-xs font-bold text-[#43C6AC]">
               {lang === 'ar' ? 'نقطة' : 'pts'}
             </span>
           </div>
 
-          <p className="mt-1 text-xs font-medium text-blue-100 tabular-nums">
+          <p className="mt-1 text-[11px] text-white/85 tabular-nums">
             {lang === 'ar'
               ? `تساوي ${egpValue} ج.م. خصم على فاتورتك`
-              : `Worth ${egpValue} EGP instant discount on your invoice`}
+              : `Worth ${egpValue} EGP instant discount`}
           </p>
         </div>
 
         <button
           type="button"
           onClick={onOpenLoyalty}
-          className="min-h-[38px] px-3 py-1.5 rounded-xl bg-white/14 hover:bg-white/22 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="h-8 px-3 rounded-lg bg-white/12 hover:bg-white/20 text-white text-[11px] font-bold active:scale-95 transition-all whitespace-nowrap shrink-0 cursor-pointer"
         >
           {lang === 'ar' ? 'المكافآت' : 'Rewards'}
         </button>
       </div>
 
-      {/* Exact instructional copy from user's screenshot */}
-      <p className="relative mt-2.5 text-xs text-blue-100/90 leading-relaxed">
-        {lang === 'ar'
-          ? 'تقدر تستخدمها في فاتورتك الجاية، قول للمركز وانت بتدفع'
-          : 'Redeem them on your next invoice—apply in cart or mention at checkout.'}
-      </p>
-
-      {/* Progress to next reward */}
-      <div className="relative mt-4 pt-3 border-t border-white/15">
-        <div className="flex items-center justify-between gap-2 text-xs text-blue-100 mb-2">
-          <span className="inline-flex items-center gap-1.5 font-medium">
-            <Gift className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+      <div className="mt-3 pt-2.5 border-t border-white/10">
+        <div className="flex items-center justify-between gap-2 text-[11px] text-white/80 mb-1.5">
+          <span className="inline-flex items-center gap-1">
+            <Gift className="w-3 h-3 text-[#43C6AC] shrink-0" />
             <span className="tabular-nums">
               {lang === 'ar'
                 ? `باقي ${remaining} نقطة للهدية القادمة`
-                : `${remaining} pts left for your next gift`}
+                : `${remaining} pts left for next gift`}
             </span>
           </span>
-          <span className="tabular-nums font-semibold text-white">{progressPct}%</span>
+          <span className="tabular-nums font-bold text-[#43C6AC]">{progressPct}%</span>
         </div>
 
-        <div className="h-2 w-full rounded-full bg-white/20 overflow-hidden">
+        <div className="h-1.5 w-full rounded-full bg-white/15 overflow-hidden">
           <motion.div
             initial={{ scaleX: 0 }}
             animate={{ scaleX: progressPct / 100 }}
-            transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
             style={{ transformOrigin: isRtl ? 'right' : 'left' }}
-            className="h-full w-full rounded-full bg-white"
+            className="h-full w-full rounded-full bg-[#43C6AC]"
           />
         </div>
 
-        <div className="mt-3 flex items-center justify-between">
+        <div className="mt-2.5 flex items-center justify-between">
           <button
             type="button"
             onClick={onHowItWorks}
-            className="inline-flex items-center gap-1.5 min-h-[36px] text-xs sm:text-sm font-semibold text-white hover:text-blue-100 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#43C6AC] hover:text-white transition-colors cursor-pointer"
           >
-            <span>{lang === 'ar' ? 'إزاي بتتحسب؟' : 'How are points calculated?'}</span>
-            {isRtl ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+            <span>{lang === 'ar' ? 'إزاي بتتحسب؟' : 'How points work'}</span>
+            {isRtl ? <ChevronLeft className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
           </button>
 
-          <span className="text-[11px] text-blue-100/80 tabular-nums">
+          <span className="text-[10.5px] text-white/65 tabular-nums">
             {lang === 'ar' ? '10 نقاط = 1 ج.م.' : '10 pts = 1 EGP'}
           </span>
         </div>
       </div>
-    </motion.section>
+    </section>
   );
 }
 
+/* ==================== COMPACT 2x2 BENTO QUICK ACTIONS (Amazon-Scale Compact Density) ==================== */
 interface QuickActionBentoGridProps {
   lang: Language;
-  nextReminder: MedicationReminder;
+  nextReminder?: MedicationReminder;
   orderTracking: OrderTrackingInfo;
   onToggleReminder: (id: string) => void;
-  onOpenPrescription: () => void;
+  onOpenOffers: () => void;
   onOpenPharmacist: () => void;
   onOpenReminders: () => void;
   onOpenTracking: () => void;
@@ -302,205 +332,186 @@ export function QuickActionBentoGrid({
   nextReminder,
   orderTracking,
   onToggleReminder,
-  onOpenPrescription,
+  onOpenOffers,
   onOpenPharmacist,
   onOpenReminders,
   onOpenTracking,
 }: QuickActionBentoGridProps) {
   const isRtl = lang === 'ar';
+  const Arrow = isRtl ? ChevronLeft : ChevronRight;
 
   return (
-    <div className="grid grid-cols-2 gap-3">
-      {/* 1. Upload Prescription (Mint Bento with autonomous scan-line motion) */}
-      <motion.div
-        whileHover={{ y: -2 }}
-        transition={{ duration: 0.18 }}
-        className="rounded-3xl bg-[#EBF8F4] border border-[#C6ECE1] p-4 flex flex-col justify-between min-h-[144px] relative overflow-hidden"
+    <section
+      className="grid grid-cols-2 gap-2"
+      aria-label={lang === 'ar' ? 'خدمات الصيدلية السريعة' : 'Quick Pharmacy Services'}
+    >
+      {/* 1. Daily Deals */}
+      <button
+        type="button"
+        onClick={onOpenOffers}
+        className="bento-card p-2.5 flex items-center gap-2.5 text-start active:scale-[0.98] transition-transform cursor-pointer"
       >
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <h3 className="text-sm sm:text-base font-bold text-slate-900">
-              {lang === 'ar' ? 'ارفع الروشتة' : 'Upload Rx'}
-            </h3>
-            <p className="mt-1 text-[11px] sm:text-xs text-slate-600 leading-snug">
-              {lang === 'ar'
-                ? 'تصوير فوري وتوصيل خلال 30 دقيقة'
-                : 'Instant scan & 30-min dispatch'}
-            </p>
-          </div>
-          <div className="w-9 h-9 rounded-xl bg-white/85 border border-[#BFE7DC] flex items-center justify-center relative overflow-hidden shrink-0">
-            <FilePlus2 className="w-4 h-4 text-[#0F766E]" />
-            {/* Autonomous scan bar */}
-            <motion.div
-              aria-hidden="true"
-              animate={{ y: [-14, 14, -14] }}
-              transition={{ duration: 2.8, repeat: Infinity, ease: 'easeInOut' }}
-              className="absolute inset-x-1 h-0.5 bg-[#14B8A6]/70 rounded-full"
-            />
-          </div>
+        <div className="w-8 h-8 rounded-lg bg-[#E8F8F4] text-[#43C6AC] flex items-center justify-center shrink-0">
+          <Tag className="w-4 h-4" />
         </div>
+        <div className="min-w-0 flex-1">
+          <h3 className="text-xs font-bold text-[#191645] truncate">
+            {lang === 'ar' ? 'عروض اليوم' : 'Daily Deals'}
+          </h3>
+          <p className="text-[10px] text-[#888888] truncate">
+            {lang === 'ar' ? 'خصومات حتى 35%' : 'Up to 35% off'}
+          </p>
+        </div>
+        <Arrow className="w-3.5 h-3.5 text-[#888888] shrink-0" />
+      </button>
 
-        <button
-          type="button"
-          onClick={onOpenPrescription}
-          className="mt-3 self-start inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-xl bg-white text-slate-900 border border-[#C6ECE1] text-xs font-semibold shadow-2xs hover:bg-[#F7FDFB] active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
-        >
-          <Camera className="w-3.5 h-3.5 text-[#0F766E]" />
-          <span>{lang === 'ar' ? 'ارفع الآن' : 'Scan Now'}</span>
-        </button>
-      </motion.div>
-
-      {/* 2. Consult Pharmacist (Rose Bento with autonomous speech waveform motion) */}
-      <motion.div
-        whileHover={{ y: -2 }}
-        transition={{ duration: 0.18 }}
-        className="rounded-3xl bg-[#FDF1F3] border border-[#F6D5DC] p-4 flex flex-col justify-between min-h-[144px] relative overflow-hidden"
+      {/* 2. Ask Pharmacist */}
+      <button
+        type="button"
+        onClick={onOpenPharmacist}
+        className="bento-card p-2.5 flex items-center gap-2.5 text-start active:scale-[0.98] transition-transform cursor-pointer"
       >
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <h3 className="text-sm sm:text-base font-bold text-slate-900">
-              {lang === 'ar' ? 'استشر صيدلي' : 'Ask Pharmacist'}
-            </h3>
-            <p className="mt-1 text-[11px] sm:text-xs text-slate-600 leading-snug">
-              {lang === 'ar' ? 'محادثة فورية 24/7' : 'Instant clinical chat 24/7'}
-            </p>
-          </div>
-          <div className="w-9 h-9 rounded-xl bg-white/85 border border-[#F3CCD5] flex items-center justify-center shrink-0">
-            <MessageCircle className="w-4 h-4 text-[#BE123C]" />
-          </div>
+        <div className="w-8 h-8 rounded-lg bg-[#E8F8F4] text-[#43C6AC] flex items-center justify-center shrink-0">
+          <MessageCircle className="w-4 h-4" />
         </div>
-
-        <div className="mt-3 flex items-center justify-between gap-2">
-          <div className="flex items-center -space-x-2 rtl:space-x-reverse">
-            {['د.س', 'د.أ', 'د.ن'].map((initials, i) => (
-              <span
-                key={initials}
-                className={`w-7 h-7 rounded-full border-2 border-[#FDF1F3] flex items-center justify-center text-[10px] font-bold text-white ${
-                  i === 0 ? 'bg-[#0B53A8]' : i === 1 ? 'bg-[#0F766E]' : 'bg-[#BE123C]'
-                }`}
-              >
-                {lang === 'ar' ? initials : ['DS', 'DA', 'DN'][i]}
-              </span>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            onClick={onOpenPharmacist}
-            className="inline-flex items-center gap-1 min-h-[38px] px-3 py-1.5 rounded-xl bg-white text-[#9F1239] border border-[#F6D5DC] text-xs font-semibold hover:bg-rose-50/70 active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
-          >
-            <span>{lang === 'ar' ? 'تحدث الآن' : 'Chat'}</span>
-          </button>
+        <div className="min-w-0 flex-1">
+          <h3 className="text-xs font-bold text-[#191645] truncate">
+            {lang === 'ar' ? 'استشر صيدلي' : 'Pharmacist'}
+          </h3>
+          <p className="text-[10px] text-[#888888] truncate">
+            {lang === 'ar' ? 'محادثة 24/7' : 'Live chat 24/7'}
+          </p>
         </div>
-      </motion.div>
+        <Arrow className="w-3.5 h-3.5 text-[#888888] shrink-0" />
+      </button>
 
-      {/* 3. Medication Reminder (Lavender Bento with tactile checkbox & autonomous gentle clock sway) */}
-      <motion.div
-        whileHover={{ y: -2 }}
-        transition={{ duration: 0.18 }}
-        className="rounded-3xl bg-[#F3EFFD] border border-[#DDD2FA] p-4 flex flex-col justify-between min-h-[120px]"
-      >
-        <div className="flex items-start justify-between gap-2">
+      {/* 3. Medicine Alarm (1-Click Compact Card) */}
+      <div className="bento-card p-2.5 flex flex-col justify-between gap-2">
+        <div className="flex items-center justify-between gap-1.5">
           <button
             type="button"
             onClick={onOpenReminders}
-            className="text-start flex-1 cursor-pointer group"
+            className="text-start flex-1 min-w-0 cursor-pointer"
           >
-            <h3 className="text-sm sm:text-base font-bold text-slate-900 group-hover:text-[#5B21B6] transition-colors">
-              {lang === 'ar' ? 'منبه الأدوية' : 'Med Reminder'}
+            <h3 className="text-xs font-bold text-[#191645] truncate">
+              {lang === 'ar' ? 'منبه الأدوية' : 'Med Alarm'}
             </h3>
-            <p className="mt-1 text-[11px] sm:text-xs text-slate-600 leading-snug tabular-nums">
-              {lang === 'ar'
-                ? `${nextReminder.medicineName.ar} · ${nextReminder.time.ar}`
-                : `${nextReminder.medicineName.en} · ${nextReminder.time.en}`}
-            </p>
+            {nextReminder ? (
+              <p className="text-[10px] font-bold text-[#148C76] truncate">
+                {nextReminder.medicineName[lang]}
+              </p>
+            ) : (
+              <p className="text-[10px] text-[#888888] truncate">
+                {lang === 'ar' ? 'أضف جدولك' : 'Set schedule'}
+              </p>
+            )}
           </button>
 
-          <motion.div
-            animate={{ rotate: [0, 10, -10, 0] }}
-            transition={{ duration: 4.5, repeat: Infinity, repeatDelay: 2.5, ease: 'easeInOut' }}
-            className="w-8 h-8 rounded-xl bg-white/85 border border-[#D8CBFA] flex items-center justify-center shrink-0"
-          >
-            <Clock className="w-4 h-4 text-[#6D28D9]" />
-          </motion.div>
-        </div>
-
-        <div className="mt-3 flex items-center justify-between gap-2">
           <button
             type="button"
-            onClick={() => onToggleReminder(nextReminder.id)}
-            aria-pressed={nextReminder.taken}
-            className={`inline-flex items-center gap-2 min-h-[36px] px-3 py-1 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-              nextReminder.taken
-                ? 'bg-[#6D28D9] text-white'
-                : 'bg-white text-slate-700 border border-[#D8CBFA] hover:bg-violet-50'
-            }`}
+            onClick={onOpenReminders}
+            aria-label={lang === 'ar' ? 'فتح منبه الأدوية' : 'Open alarms'}
+            className="w-7 h-7 rounded-lg bg-[#E8F8F4] overflow-hidden flex items-center justify-center shrink-0 cursor-pointer"
           >
-            <span
-              className={`w-4 h-4 rounded flex items-center justify-center border ${
-                nextReminder.taken ? 'border-white bg-white/20' : 'border-slate-300 bg-white'
-              }`}
-            >
-              {nextReminder.taken && <Check className="w-3 h-3 text-white" />}
-            </span>
-            <span>
-              {nextReminder.taken
-                ? lang === 'ar'
-                  ? 'تم أخذ الجرعة'
-                  : 'Dose Taken'
-                : lang === 'ar'
-                  ? 'تأكيد الجرعة'
-                  : 'Mark Taken'}
-            </span>
+            {nextReminder?.image ? (
+              <img
+                src={nextReminder.image}
+                alt={nextReminder.medicineName[lang]}
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <Clock className="w-3.5 h-3.5 text-[#43C6AC]" />
+            )}
           </button>
         </div>
-      </motion.div>
 
-      {/* 4. Order Tracking (Sage Bento with autonomous gliding delivery route) */}
-      <motion.button
+        <div className="flex items-center justify-between gap-1">
+          {nextReminder ? (
+            <>
+              <span className="text-[10px] text-[#888888] tabular-nums truncate">
+                {nextReminder.pillsPerDose} {lang === 'ar' ? 'حبة' : 'pill'} ·{' '}
+                {getMealMeta(nextReminder.mealRelation, lang).short}
+              </span>
+              <button
+                type="button"
+                onClick={() => onToggleReminder(nextReminder.id)}
+                aria-pressed={nextReminder.taken}
+                className={`inline-flex items-center gap-0.5 h-6 px-2 rounded-md text-[10px] font-bold active:scale-95 transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                  nextReminder.taken
+                    ? 'bg-[#E8F8F4] text-[#148C76]'
+                    : 'bg-[#191645] text-white'
+                }`}
+              >
+                <Check className="w-2.5 h-2.5 text-[#43C6AC]" />
+                <span>
+                  {nextReminder.taken
+                    ? lang === 'ar'
+                      ? 'تمت'
+                      : 'Done'
+                    : lang === 'ar'
+                      ? 'أخذتها'
+                      : 'Take'}
+                </span>
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={onOpenReminders}
+              className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#148C76] cursor-pointer"
+            >
+              <span>{lang === 'ar' ? 'إضافة منبه' : 'Add alarm'}</span>
+              <Arrow className="w-3 h-3" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* 4. Order Tracking (Compact Card) */}
+      <button
         type="button"
-        whileHover={{ y: -2 }}
-        whileTap={{ scale: 0.99 }}
-        transition={{ duration: 0.18 }}
         onClick={onOpenTracking}
-        className="rounded-3xl bg-[#EDF8EF] border border-[#CBEAD1] p-4 flex flex-col justify-between min-h-[120px] text-start cursor-pointer"
+        className="bento-card p-2.5 flex flex-col justify-between gap-2 text-start active:scale-[0.98] transition-transform cursor-pointer"
       >
-        <div className="flex items-start justify-between gap-2 w-full">
-          <div>
-            <h3 className="text-sm sm:text-base font-bold text-slate-900">
+        <div className="flex items-center justify-between gap-1.5 w-full">
+          <div className="min-w-0">
+            <h3 className="text-xs font-bold text-[#191645] truncate">
               {lang === 'ar' ? 'تتبع طلبك' : 'Track Order'}
             </h3>
-            <p className="mt-1 text-[11px] sm:text-xs text-slate-600 tabular-nums">
+            <p className="text-[10px] text-[#888888] tabular-nums truncate">
               {lang === 'ar'
-                ? `قيد التوصيل · ${orderTracking.etaMinutes} دقيقة`
-                : `On the way · ${orderTracking.etaMinutes} min`}
+                ? `التوصيل · ${orderTracking.etaMinutes} د`
+                : `ETA · ${orderTracking.etaMinutes} min`}
             </p>
           </div>
-          <div className="w-8 h-8 rounded-xl bg-white/85 border border-[#C3E6CA] flex items-center justify-center shrink-0">
-            <Package className="w-4 h-4 text-[#15803D]" />
+          <div className="w-7 h-7 rounded-lg bg-[#E8F8F4] text-[#43C6AC] flex items-center justify-center shrink-0">
+            <Package className="w-3.5 h-3.5" />
           </div>
         </div>
 
-        {/* Autonomous smooth delivery progress bar */}
-        <div className="mt-3 w-full">
-          <div className="h-2 rounded-full bg-[#D5EFDA] overflow-hidden relative">
+        <div className="w-full">
+          <div className="h-1 rounded-full bg-[#EEEEEA] overflow-hidden">
             <motion.div
-              animate={{ scaleX: [0.58, 0.74, 0.58] }}
+              animate={{ scaleX: [0.58, 0.78, 0.58] }}
               transition={{ duration: 4.5, repeat: Infinity, ease: 'easeInOut' }}
               style={{ transformOrigin: isRtl ? 'right' : 'left' }}
-              className="h-full w-full rounded-full bg-[#15803D]"
+              className="h-full w-full rounded-full bg-[#43C6AC]"
             />
           </div>
-          <div className="mt-1.5 flex items-center justify-between text-[11px] font-medium text-[#166534]">
-            <span>{orderTracking.orderNumber}</span>
-            <span>{lang === 'ar' ? 'عرض المسار' : 'Live Route'}</span>
+          <div className="mt-1 flex items-center justify-between text-[10px] tabular-nums">
+            <span className="text-[#888888]">{orderTracking.orderNumber}</span>
+            <span className="font-bold text-[#148C76]">
+              {lang === 'ar' ? 'المسار' : 'Route'}
+            </span>
           </div>
         </div>
-      </motion.button>
-    </div>
+      </button>
+    </section>
   );
 }
 
+/* ==================== COMPACT 30% DEEP NAVY EXCLUSIVE OFFER STRIP ==================== */
 interface ExclusiveOfferStripProps {
   lang: Language;
   copied: boolean;
@@ -508,46 +519,38 @@ interface ExclusiveOfferStripProps {
 }
 
 export function ExclusiveOfferStrip({ lang, copied, onApplyPromo }: ExclusiveOfferStripProps) {
-  const isRtl = lang === 'ar';
-
   return (
-    <button
-      type="button"
-      onClick={() => onApplyPromo('SAVE10')}
-      className="w-full rounded-2xl bg-gradient-to-l from-[#EEF7FE] via-[#F7FBFF] to-[#FFF6F2] border border-[#DCEBFA] px-4 py-3.5 flex items-center justify-between gap-3 text-start hover:border-[#0B53A8]/35 transition-colors cursor-pointer group"
-    >
-      <div className="flex items-center gap-3 min-w-0">
-        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#0B53A8] to-[#3B82F6] text-white flex items-center justify-center shrink-0 shadow-xs">
-          <Tag className="w-4 h-4" />
-        </div>
-        <div className="min-w-0">
-          <p className="text-sm font-bold text-slate-900 truncate">
-            {lang === 'ar' ? 'عروض اليوم الحصرية' : "Today's Exclusive Offers"}
-          </p>
-          <p className="text-xs text-slate-600 truncate mt-0.5">
-            {copied
-              ? lang === 'ar'
-                ? 'تم تطبيق الكود SAVE10 على سلتك بنجاح'
-                : 'Code SAVE10 applied to your cart'
-              : lang === 'ar'
-                ? 'اشتري 1 واحصل على 1 مجاناً على المكملات · كود: SAVE10'
-                : 'Buy 1 Get 1 Free on selected supplements · Code: SAVE10'}
-          </p>
-        </div>
+    <section className="bento-navy-card p-3.5 flex items-center justify-between gap-2.5">
+      <div className="min-w-0">
+        <p className="text-[10px] font-bold text-[#43C6AC]">
+          {lang === 'ar' ? 'عرض اليوم الحصري' : "Today's Exclusive Offer"}
+        </p>
+        <h2 className="mt-0.5 text-[13.5px] font-bold text-white leading-snug truncate">
+          {lang === 'ar' ? 'اشتري 1 واحصل على 1 مجاناً' : 'Buy 1 Get 1 Free'}
+        </h2>
+        <p className="mt-0.5 text-[10.5px] text-white/75 truncate">
+          {copied
+            ? lang === 'ar'
+              ? 'تم تطبيق الكود SAVE10 على سلتك.'
+              : 'Code SAVE10 applied to your cart.'
+            : lang === 'ar'
+              ? 'على المكملات المختارة · كود SAVE10'
+              : 'Selected supplements · Code SAVE10'}
+        </p>
       </div>
 
-      <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0B53A8] whitespace-nowrap shrink-0">
-        <span>{copied ? (lang === 'ar' ? 'مُفعّل' : 'Applied') : lang === 'ar' ? 'تطبيق' : 'Apply'}</span>
-        {isRtl ? (
-          <ChevronLeft className="w-4 h-4 transition-transform group-hover:-translate-x-0.5" />
-        ) : (
-          <ChevronRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
-        )}
-      </span>
-    </button>
+      <button
+        type="button"
+        onClick={() => onApplyPromo('SAVE10')}
+        className="h-8 px-3 rounded-lg bg-[#43C6AC] hover:bg-[#38B59C] text-[#191645] text-[11px] font-bold active:scale-95 transition-all whitespace-nowrap shrink-0 cursor-pointer"
+      >
+        {copied ? (lang === 'ar' ? 'تم التفعيل' : 'Applied') : 'SAVE10'}
+      </button>
+    </section>
   );
 }
 
+/* ==================== COMPACT CATEGORY FILTER BAR (Edge-to-Edge Mobile Scroll) ==================== */
 interface CategoryFilterBarProps {
   categories: { id: CategoryId; label: { ar: string; en: string } }[];
   activeCategory: CategoryId;
@@ -563,7 +566,7 @@ export function CategoryFilterBar({
 }: CategoryFilterBarProps) {
   return (
     <div
-      className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1"
+      className="-mx-3 px-3 flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5"
       role="tablist"
       aria-label={lang === 'ar' ? 'أقسام الصيدلية' : 'Pharmacy categories'}
     >
@@ -576,10 +579,10 @@ export function CategoryFilterBar({
             role="tab"
             aria-selected={active}
             onClick={() => onSelect(cat.id)}
-            className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+            className={`h-8 px-3 rounded-lg text-[11.5px] font-bold whitespace-nowrap shrink-0 active:scale-95 transition-all cursor-pointer ${
               active
-                ? 'bg-[#142238] text-white shadow-xs'
-                : 'bg-white text-slate-700 border border-slate-200/90 hover:border-slate-300 hover:text-slate-900'
+                ? 'bg-[#191645] text-white'
+                : 'bg-white border border-[#191645]/8 text-[#191645] hover:bg-[#EEEEEA]'
             }`}
           >
             {cat.label[lang]}

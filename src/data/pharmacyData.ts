@@ -28,14 +28,18 @@ export const CATEGORIES: { id: CategoryId; label: LocalizedText }[] = [
   { id: 'devices', label: { ar: 'أجهزة طبية', en: 'Medical Devices' } },
 ];
 
+/* Page 28 Playbook: Clarity-first hero headlines (What it is + Who it's for + Why it's better) */
 export const OFFER_SLIDES: OfferSlide[] = [
   {
     id: 'winter-offers',
-    kicker: { ar: 'حملة الشتاء', en: 'Winter Campaign' },
-    title: { ar: 'عروض الشتاء', en: 'Winter Care Offers' },
+    kicker: { ar: 'خصم حتى 35%', en: 'Up to 35% Off' },
+    title: {
+      ar: 'ترطيب وحماية البشرة الجافة في الشتاء',
+      en: 'Winter Hydration & SPF for Dry Skin',
+    },
     subtitle: {
-      ar: 'خصم حتى 35% على منتجات العناية بالبشرة والمناعة',
-      en: 'Up to 35% off daily skincare & winter immunity essentials',
+      ar: 'منتجات أصلية موصى بها من أطباء الجلدية · توصيل خلال 30 دقيقة',
+      en: 'Dermatologist-tested skincare · 30-min express delivery',
     },
     cta: { ar: 'تصفح العروض', en: 'Browse Offers' },
     targetCategory: 'skincare',
@@ -46,11 +50,14 @@ export const OFFER_SLIDES: OfferSlide[] = [
   },
   {
     id: 'bogo-supplements',
-    kicker: { ar: 'عرض حصري اليوم', en: 'Exclusive Today' },
-    title: { ar: 'اشتري 1 واحصل على 1 مجاناً', en: 'Buy 1 Get 1 Free' },
+    kicker: { ar: 'عرض 1 + 1 مجاناً', en: 'Buy 1 Get 1 Free' },
+    title: {
+      ar: 'فيتامينات المناعة اليومية للأسرة بالكامل',
+      en: 'Daily Immunity Vitamins for the Family',
+    },
     subtitle: {
-      ar: 'على المكملات الغذائية وفيتامينات المناعة المختارة · كود SAVE10',
-      en: 'On selected immunity vitamins & daily supplements · Code SAVE10',
+      ar: 'فيتامين سي وزنك وأوميجا 3 · كود SAVE10 لخصم فوري',
+      en: 'Vitamin C, Zinc & Omega-3 · Use SAVE10 at checkout',
     },
     cta: { ar: 'استخدم الكود', en: 'Apply Code' },
     promoCode: 'SAVE10',
@@ -62,11 +69,14 @@ export const OFFER_SLIDES: OfferSlide[] = [
   },
   {
     id: 'express-rx',
-    kicker: { ar: 'توصيل فوري للمعادي', en: 'Express Dispatch' },
-    title: { ar: 'روشتتك في باب بيتك خلال 30 دقيقة', en: 'Prescription Delivered in 30 Min' },
+    kicker: { ar: 'توصيل خلال 30 دقيقة', en: '30-Min Delivery' },
+    title: {
+      ar: 'اصرف روشتتك من البيت بمراجعة صيدلي معتمد',
+      en: 'Order Your Prescription Reviewed by a Pharmacist',
+    },
     subtitle: {
-      ar: 'مراجعة فورية من صيدلي معتمد مع نقاط مضاعفة على أول طلب',
-      en: 'Instant review by a licensed pharmacist with 2x loyalty points',
+      ar: 'ارفع صورة الروشتة في ثوانٍ لمراجعة صيدلي وتوصيل خلال 30 دقيقة',
+      en: 'Upload your prescription in seconds for pharmacist review & 30-min dispatch',
     },
     cta: { ar: 'ارفع الروشتة', en: 'Upload Rx' },
     image: ASSETS.blogFluPrevention,
@@ -80,10 +90,11 @@ export const PRODUCTS: Product[] = [
   {
     id: 'panadol-advance',
     name: { ar: 'بنادول أدفانس (Panadol)', en: 'Panadol Advance 500mg' },
-    subtitle: { ar: '24 قرص · سريع الامتصاص', en: '24 Caplets · Rapid Release' },
+    subtitle: { ar: '24 قرص · راحة سريعة خلال 15 دقيقة', en: '24 Caplets · Relief in 15 min' },
     brand: 'GSK',
     category: 'medicines',
     price: 75,
+    originalPrice: 90,
     rating: 4.9,
     reviewsCount: 412,
     inStock: true,
@@ -99,6 +110,42 @@ export const PRODUCTS: Product[] = [
     },
     image: ASSETS.productPainRelief,
     pointsEarned: 8,
+    buyerConsensus: {
+      ar: '96% من العملاء: مفعول سريع ولطيف على المعدة',
+      en: '96% of buyers: fast relief & gentle on stomach',
+    },
+    packOptions: [
+      { id: '12', label: { ar: '12 قرص', en: '12 Caps' }, price: 42, inStock: false },
+      { id: '24', label: { ar: '24 قرص', en: '24 Caps' }, price: 75, originalPrice: 90, inStock: true },
+      { id: '48', label: { ar: '48 قرص · توفير', en: '48 Caps · Value' }, price: 135, originalPrice: 170, inStock: true },
+    ],
+    outcomes: [
+      {
+        icon: 'zap',
+        title: { ar: 'يخفف الصداع بسرعة', en: 'Fast headache relief' },
+        sub: { ar: 'امتصاص خلال 15 دقيقة', en: 'Starts in 15 min' },
+      },
+      {
+        icon: 'heart',
+        title: { ar: 'لطيف على المعدة', en: 'Gentle on stomach' },
+        sub: { ar: 'آمن على معدة فارغة', en: 'Safe without food' },
+      },
+      {
+        icon: 'clock',
+        title: { ar: 'تأثير ممتد', en: 'Lasts up to 6 hrs' },
+        sub: { ar: 'طوال يوم العمل', en: 'All-day comfort' },
+      },
+      {
+        icon: 'shield',
+        title: { ar: 'بدون نعاس', en: 'Non-drowsy' },
+        sub: { ar: 'مناسب للقيادة والعمل', en: 'Stay focused' },
+      },
+    ],
+    gallery: [
+      { id: 'front', label: { ar: 'العبوة', en: 'Box' }, image: ASSETS.productPainRelief },
+      { id: 'pack', label: { ar: 'الأقراص', en: 'Caplets' }, image: ASSETS.blogFluPrevention },
+      { id: 'guide', label: { ar: 'الجرعة', en: 'Dosage' }, image: ASSETS.productPainRelief },
+    ],
   },
   {
     id: 'laroche-sunscreen',
@@ -124,6 +171,42 @@ export const PRODUCTS: Product[] = [
     },
     image: ASSETS.productSunscreen,
     pointsEarned: 42,
+    buyerConsensus: {
+      ar: '94% من العملاء: لا يترك أثراً أبيض أو ملمساً دهنياً',
+      en: '94% of buyers: zero white cast & non-greasy',
+    },
+    packOptions: [
+      { id: '50ml', label: { ar: '50 مل', en: '50 ml' }, price: 420, originalPrice: 525, inStock: true },
+      { id: '100ml', label: { ar: '100 مل · عائلي', en: '100 ml · Value' }, price: 740, originalPrice: 950, inStock: true },
+      { id: 'tinted', label: { ar: '50 مل · تينتد', en: '50 ml · Tinted' }, price: 450, inStock: false },
+    ],
+    outcomes: [
+      {
+        icon: 'sun',
+        title: { ar: 'يمنع التصبغات', en: 'Prevents dark spots' },
+        sub: { ar: 'حماية SPF 50+ قصوى', en: 'Ultra UVA/UVB shield' },
+      },
+      {
+        icon: 'droplet',
+        title: { ar: 'بدون لمعان أو أثر أبيض', en: 'Invisible finish' },
+        sub: { ar: 'يمتص في ثوانٍ', en: 'Absorbs in seconds' },
+      },
+      {
+        icon: 'shield',
+        title: { ar: 'آمن للبشرة الحساسة', en: 'Sensitive-skin safe' },
+        sub: { ar: 'خالي من العطور', en: 'Fragrance-free' },
+      },
+      {
+        icon: 'clock',
+        title: { ar: 'مقاوم للماء والعرق', en: 'Sweat & water proof' },
+        sub: { ar: 'مثالي للخروج اليومي', en: 'Built for outdoors' },
+      },
+    ],
+    gallery: [
+      { id: 'front', label: { ar: 'العبوة', en: 'Bottle' }, image: ASSETS.productSunscreen },
+      { id: 'routine', label: { ar: 'الروتين', en: 'Routine' }, image: ASSETS.heroWinterCare },
+      { id: 'detail', label: { ar: 'القوام', en: 'Texture' }, image: ASSETS.productSunscreen },
+    ],
   },
   {
     id: 'vitamin-c-1000',
@@ -149,6 +232,41 @@ export const PRODUCTS: Product[] = [
     },
     image: ASSETS.productVitaminC,
     pointsEarned: 11,
+    buyerConsensus: {
+      ar: '92% من العملاء: نشاط أعلى ونزلات برد أقل في الشتاء',
+      en: '92% of buyers: stronger winter energy & immunity',
+    },
+    packOptions: [
+      { id: '30', label: { ar: '30 كبسولة', en: '30 Caps' }, price: 55, inStock: true },
+      { id: '90', label: { ar: '90 كبسولة · 3 شهور', en: '90 Caps · 3 Mo' }, price: 110, originalPrice: 140, inStock: true },
+    ],
+    outcomes: [
+      {
+        icon: 'shield',
+        title: { ar: 'يقوي المناعة يومياً', en: 'Daily immune shield' },
+        sub: { ar: 'فيتامين سي + زنك', en: 'Vitamin C + Zinc' },
+      },
+      {
+        icon: 'zap',
+        title: { ar: 'يقلل الإرهاق والتعب', en: 'Fights fatigue' },
+        sub: { ar: 'نشاط طوال اليوم', en: 'All-day vitality' },
+      },
+      {
+        icon: 'clock',
+        title: { ar: 'كبسولة واحدة فقط', en: 'Once daily' },
+        sub: { ar: 'تكفي 3 أشهر كاملة', en: '3-month supply' },
+      },
+      {
+        icon: 'heart',
+        title: { ar: 'نضارة البشرة', en: 'Supports collagen' },
+        sub: { ar: 'مضاد أكسدة طبيعي', en: 'Antioxidant boost' },
+      },
+    ],
+    gallery: [
+      { id: 'front', label: { ar: 'العبوة', en: 'Bottle' }, image: ASSETS.productVitaminC },
+      { id: 'tips', label: { ar: 'الفوائد', en: 'Benefits' }, image: ASSETS.blogWinterImmunity },
+      { id: 'pack', label: { ar: 'المكونات', en: 'Label' }, image: ASSETS.productVitaminC },
+    ],
   },
   {
     id: 'hydra-barrier-set',
@@ -174,6 +292,40 @@ export const PRODUCTS: Product[] = [
     },
     image: ASSETS.heroWinterCare,
     pointsEarned: 59,
+    buyerConsensus: {
+      ar: '97% من العملاء: نعومة ملحوظة من أول أسبوع استخدام',
+      en: '97% of buyers: visibly softer skin in week 1',
+    },
+    packOptions: [
+      { id: 'kit', label: { ar: 'المجموعة كاملة', en: 'Full 3-Pc Kit' }, price: 590, originalPrice: 780, inStock: true },
+      { id: 'cream', label: { ar: 'الكريم فقط', en: 'Cream Only' }, price: 320, inStock: true },
+    ],
+    outcomes: [
+      {
+        icon: 'droplet',
+        title: { ar: 'ترطيب عميق 48 ساعة', en: '48-hr deep hydration' },
+        sub: { ar: 'هيالورونيك + B5', en: 'Hyaluronic + B5' },
+      },
+      {
+        icon: 'shield',
+        title: { ar: 'يرمم حاجز البشرة', en: 'Repairs skin barrier' },
+        sub: { ar: '3 أنواع سيراميد', en: 'Triple ceramides' },
+      },
+      {
+        icon: 'heart',
+        title: { ar: 'يهدئ الاحمرار فوراً', en: 'Calms redness fast' },
+        sub: { ar: 'مناسب لبرد الشتاء', en: 'Winter-proof care' },
+      },
+      {
+        icon: 'zap',
+        title: { ar: 'توفير 190 ج.م.', en: 'Save 190 EGP' },
+        sub: { ar: 'أوفر من الشراء منفرداً', en: 'Bundle savings' },
+      },
+    ],
+    gallery: [
+      { id: 'kit', label: { ar: 'المجموعة', en: 'Full Kit' }, image: ASSETS.heroWinterCare },
+      { id: 'spf', label: { ar: 'الروتين', en: 'Pair With' }, image: ASSETS.productSunscreen },
+    ],
   },
   {
     id: 'omega-3-plus',
@@ -198,6 +350,32 @@ export const PRODUCTS: Product[] = [
     },
     illustrationKey: 'omega',
     pointsEarned: 25,
+    buyerConsensus: {
+      ar: '91% من العملاء: بدون أي طعم أو رائحة سمك بعد البلع',
+      en: '91% of buyers: zero fishy aftertaste',
+    },
+    outcomes: [
+      {
+        icon: 'heart',
+        title: { ar: 'يدعم صحة القلب', en: 'Heart protection' },
+        sub: { ar: 'EPA + DHA نقي', en: 'Pure EPA + DHA' },
+      },
+      {
+        icon: 'zap',
+        title: { ar: 'يرفع التركيز والذاكرة', en: 'Sharper focus' },
+        sub: { ar: 'تغذية يومية للمخ', en: 'Daily brain fuel' },
+      },
+      {
+        icon: 'shield',
+        title: { ar: 'بدون طعم متبقي', en: 'Zero aftertaste' },
+        sub: { ar: 'كبسولات مغلفة', en: 'Coated softgels' },
+      },
+      {
+        icon: 'clock',
+        title: { ar: 'يكفي شهرين', en: '2-month supply' },
+        sub: { ar: '60 كبسولة نقية', en: '60 softgels' },
+      },
+    ],
   },
   {
     id: 'baby-gentle-wash',
@@ -220,6 +398,10 @@ export const PRODUCTS: Product[] = [
     },
     illustrationKey: 'baby',
     pointsEarned: 29,
+    buyerConsensus: {
+      ar: '98% من الأمهات: لطيف جداً ولا يسبب دموعاً أو جفافاً',
+      en: '98% of moms: tear-free & ultra-gentle on newborns',
+    },
   },
   {
     id: 'digital-bp-monitor',
@@ -244,6 +426,10 @@ export const PRODUCTS: Product[] = [
     },
     illustrationKey: 'device',
     pointsEarned: 115,
+    buyerConsensus: {
+      ar: '95% من العملاء: قراءات دقيقة مطابقة لعيادة الطبيب',
+      en: '95% of buyers: clinic-grade accuracy at home',
+    },
   },
   {
     id: 'ceramide-cleanser',
@@ -267,28 +453,87 @@ export const PRODUCTS: Product[] = [
     illustrationKey: 'cleanser',
     pointsEarned: 34,
   },
+  /* Page 15 Playbook: Show sold-out popular item transparently (never dead-end — pre-order + alternatives!) */
+  {
+    id: 'augmentin-1g',
+    name: { ar: 'بنادول كولد آند فلو نايت', en: 'Panadol Cold & Flu Night' },
+    subtitle: { ar: '24 قرص · راحة ليلية من البرد والاحتقان', en: '24 Caplets · Nighttime Flu Relief' },
+    brand: 'GSK',
+    category: 'medicines',
+    price: 95,
+    rating: 4.9,
+    reviewsCount: 318,
+    inStock: false,
+    restockEta: { ar: 'يتوفر غداً الساعة 10 صباحاً', en: 'Back in stock tomorrow 10 AM' },
+    dosageInfo: {
+      ar: 'قرصان قبل النوم مع كوب ماء (بحد أقصى 8 أقراص يومياً).',
+      en: '2 caplets before bedtime with water (max 8 caplets in 24 hours).',
+    },
+    activeIngredient: { ar: 'باراسيتامول + مضاد احتقان ومهدئ ليلي', en: 'Paracetamol + Decongestant Night Complex' },
+    description: {
+      ar: 'يخفف احتقان الأنف والصداع والحمى ليلاً لنوم هادئ ومريح أثناء نزلات البرد.',
+      en: 'Relieves nasal congestion, fever, and aches overnight for restful recovery.',
+    },
+    image: ASSETS.blogFluPrevention,
+    pointsEarned: 10,
+    buyerConsensus: {
+      ar: '95% من العملاء: نوم هادئ بدون احتقان من أول ليلة',
+      en: '95% of buyers: clear breathing all night',
+    },
+  },
 ];
 
 export const INITIAL_REMINDERS: MedicationReminder[] = [
   {
     id: 'rem-1',
-    medicineName: { ar: 'بنادول أدفانس', en: 'Panadol Advance' },
-    dosage: { ar: 'قرص واحد بعد العشاء', en: '1 tablet after dinner' },
+    medicineName: { ar: 'أوجمنتين 1 جم', en: 'Augmentin 1g' },
+    dosage: { ar: 'قرص واحد بعد الأكل', en: '1 tablet after eating' },
     time: { ar: '08:30 م', en: '08:30 PM' },
+    hour: 8,
+    minute: 30,
+    period: 'PM',
+    repeatDays: [0, 1, 2, 3, 4, 5, 6],
+    enabled: true,
+    pillsPerDose: 1,
+    totalDays: 7,
+    completedDays: 3,
+    mealRelation: 'after_meal',
+    image: ASSETS.productPainRelief,
     taken: false,
   },
   {
     id: 'rem-2',
-    medicineName: { ar: 'فيتامين سي 1000 مجم', en: 'Vitamin C 1000mg' },
-    dosage: { ar: 'كبسولة صباحاً', en: '1 morning capsule' },
-    time: { ar: '09:00 ص', en: '09:00 AM' },
+    medicineName: { ar: 'كونترولوك 40 مجم', en: 'Controloc 40mg' },
+    dosage: { ar: 'قرص قبل الإفطار بنصف ساعة', en: '1 tablet before breakfast' },
+    time: { ar: '08:00 ص', en: '08:00 AM' },
+    hour: 8,
+    minute: 0,
+    period: 'AM',
+    repeatDays: [0, 1, 2, 3, 4, 5, 6],
+    enabled: true,
+    pillsPerDose: 1,
+    totalDays: 14,
+    completedDays: 6,
+    mealRelation: 'before_meal',
+    image: ASSETS.productSunscreen,
     taken: true,
   },
   {
     id: 'rem-3',
-    medicineName: { ar: 'أوميجا 3 بلس', en: 'Omega-3 Plus' },
-    dosage: { ar: 'كبسولة مع الغداء', en: '1 softgel with lunch' },
+    medicineName: { ar: 'فيتامين سي 1000 + زنك', en: 'Vitamin C 1000 + Zinc' },
+    dosage: { ar: '2 كبسولة مع الغداء', en: '2 capsules with lunch' },
     time: { ar: '02:30 م', en: '02:30 PM' },
+    hour: 2,
+    minute: 30,
+    period: 'PM',
+    repeatDays: [0, 1, 3, 5],
+    enabled: true,
+    pillsPerDose: 2,
+    totalDays: 30,
+    completedDays: 11,
+    mealRelation: 'with_meal',
+    image: ASSETS.productVitaminC,
+    productId: 'vitamin-c-1000',
     taken: false,
   },
 ];
